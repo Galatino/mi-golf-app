@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- v20261231b -->
+<!-- v20261231c -->
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
@@ -19,6 +19,7 @@
 <script defer crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script defer crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 <style>
+:root{--bajo:max(6px,calc(env(safe-area-inset-bottom) - 14px));}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 body{margin:0;background:#F5F0E8;font-family:Georgia,serif;color:#1E293B;overscroll-behavior:none;}
 input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;}
@@ -1340,7 +1341,7 @@ function App() {
     function clubKey(c){return h("button",{key:c,onClick:function(){setForm(function(f){return Object.assign({},f,{club:c});});setMoreClubs(false);},style:keyStyle(formClub===c)},c);}
     function quick(v){return h("button",{key:v,"aria-label":v.replace(".",",")+" metros",onClick:function(){setDist(v);},style:keyStyle(form.distanceToHole===v,{fontSize:16,fontFamily:NUM})},v.replace(".",","));}
     var more=h("button",{key:"_mas",onClick:function(){setMoreClubs(!moreClubs);},style:keyStyle(moreClubs)},moreClubs?"Cerrar":green?(formClub==="Putter"?"Palo…":formClub):"Más…");
-    return h("div",{style:{flexShrink:0,background:"#FFFFFF",borderTop:"2px solid #1E3A5F",padding:"6px 10px calc(6px + env(safe-area-inset-bottom))"}},
+    return h("div",{style:{flexShrink:0,background:"#FFFFFF",borderTop:"2px solid #1E3A5F",padding:"6px 10px var(--bajo)"}},
       h("div",{style:{display:"flex",alignItems:"center",gap:6,height:32,marginBottom:6}},
         h("span",{style:{flex:1,minWidth:0,fontSize:15,fontWeight:700,color:done&&!editing&&!len?"#15803D":"#1E3A5F",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},title),
         undo&&!editing&&!len&&h("button",{"aria-label":"Deshacer: "+undo.label,onClick:doUndo,style:Object.assign({},tb,{background:"#1E293B",color:"#FFFFFF"})},"↶ Deshacer"),
@@ -1394,7 +1395,7 @@ function App() {
 
     // ── SCROLLABLE CONTENT
     inRound&&roundTop(),
-    h("div",{style:inRound?{flex:"1 1 0",minHeight:0,overflowY:"auto",display:"flex",flexDirection:"column",padding:"6px 10px 0"}:{flex:1,overflowY:"auto",padding:"12px 14px 80px"}},
+    h("div",{style:inRound?{flex:"1 1 0",minHeight:0,overflowY:"auto",display:"flex",flexDirection:"column",padding:"6px 10px 0"}:{flex:1,overflowY:"auto",padding:"12px 14px calc(76px + var(--bajo))"}},
 
       // ── AVISOS
       saveError&&h(Banner,{red:true},h("b",null,"No se ha podido guardar en el móvil. "),"No cierres la app: exporta la copia ahora. ",h("button",{onClick:exportBackup,style:smallBtn},"Exportar copia")),
@@ -1405,7 +1406,7 @@ function App() {
           corrupt.snap&&h("button",{onClick:function(){resolveCorrupt(true);},style:smallBtn},"Recuperar copia"),
           h("button",{onClick:function(){downloadText("mi-golf-danado-"+localToday()+".txt",corrupt.raw);},style:smallBtn},"Descargar lo dañado"),
           h("button",{onClick:function(){if(window.confirm("¿Seguir sin recuperar las rondas?"))resolveCorrupt(false);},style:smallBtn},"Seguir sin recuperar"))),
-      undo&&!inRound&&h("div",{role:"status",style:{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:"calc(70px + env(safe-area-inset-bottom))",width:"calc(100% - 24px)",maxWidth:456,background:"#1E293B",color:"#FFFFFF",borderRadius:10,padding:"6px 6px 6px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:13,zIndex:45}},
+      undo&&!inRound&&h("div",{role:"status",style:{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:"calc(64px + var(--bajo))",width:"calc(100% - 24px)",maxWidth:456,background:"#1E293B",color:"#FFFFFF",borderRadius:10,padding:"6px 6px 6px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:13,zIndex:45}},
         h("span",null,undo.label),h("button",{onClick:doUndo,style:{padding:"9px 14px",border:"none",borderRadius:8,background:"#FFFFFF",color:"#1E3A5F",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif"}},"Deshacer")),
 
       // ── RESTAURAR COPIA
@@ -2057,11 +2058,11 @@ function App() {
     inRound&&entryPanel(),
 
     // ── BOTTOM NAV
-    !inRound&&h("div",{style:{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"#1E3A5F",borderTop:"1px solid #D4C9B4",display:"flex",padding:"6px 10px",paddingBottom:"max(6px,env(safe-area-inset-bottom))",zIndex:40}},
+    !inRound&&h("div",{style:{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"#1E3A5F",borderTop:"1px solid #D4C9B4",display:"flex",padding:"5px 10px",paddingBottom:"var(--bajo)",zIndex:40}},
       [["home","🏠","Inicio"],["round","⛳","Ronda"],["stats","📊","Stats"]].map(function(item){
         var id=item[0],icon=item[1],lbl=item[2];
         var isActive=view===id;
-        return h("button",{key:id,onClick:function(){if(id==="round"&&!activeRound){openNewRound();return;}setView(id);},style:{flex:1,padding:"8px 0",border:"none",borderRadius:9,fontFamily:"Georgia,serif",cursor:"pointer",fontSize:11,background:isActive?"linear-gradient(135deg,#1E3A5F,#15803d)":"transparent",color:isActive?"#FFFFFF":"#CBD5E1",fontWeight:isActive?700:400,touchAction:"manipulation",display:"flex",flexDirection:"column",alignItems:"center",gap:2}},
+        return h("button",{key:id,onClick:function(){if(id==="round"&&!activeRound){openNewRound();return;}setView(id);},style:{flex:1,padding:"5px 0",border:"none",borderRadius:9,fontFamily:"Georgia,serif",cursor:"pointer",fontSize:11,background:isActive?"linear-gradient(135deg,#1E3A5F,#15803d)":"transparent",color:isActive?"#FFFFFF":"#CBD5E1",fontWeight:isActive?700:400,touchAction:"manipulation",display:"flex",flexDirection:"column",alignItems:"center",gap:2}},
           h("span",{style:{fontSize:17}},icon), h("span",null,lbl)
         );
       })
