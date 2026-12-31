@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- v20261231 -->
+<!-- v20261231b -->
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
 <meta http-equiv="Pragma" content="no-cache"/>
 <meta http-equiv="Expires" content="0"/>
-<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-title" content="Mi Golf"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
@@ -496,9 +496,6 @@ function KPI(props){var icon=props.icon,val=props.val,sub=props.sub,label=props.
 var TEE_COLORS={"Blancas":"#f0f0f0","Amarillas":"#fbbf24","Azules":"#60a5fa","Rojas":"#f87171","Negras":"#111827"};
 function teeDot(t){return t?h("span",{title:t,style:{width:10,height:10,borderRadius:"50%",background:TEE_COLORS[t]||"#15803D",border:"1px solid #64748B",display:"inline-block",flexShrink:0}}):null;}
 var smallBtn={padding:"8px 10px",border:"1px solid #B8AB92",borderRadius:8,background:"#FFFFFF",color:"#1E3A5F",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"};
-function clubBtn(on){return{height:38,padding:"0 2px",border:on?"2px solid #1E3A5F":"1px solid #D4C9B4",borderRadius:8,background:on?"#1E3A5F":"#F5F0E8",color:on?"#FFFFFF":"#1E293B",fontSize:13,fontWeight:on?700:400,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"};}
-function optBtn(on,col){return{height:36,padding:0,border:on?"2px solid "+col:"1px solid #D4C9B4",borderRadius:8,background:on?col:"#F5F0E8",color:on?"#FFFFFF":col,fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"};}
-function navBtn(on){return{flex:1,padding:"12px 0",border:"1px solid #D4C9B4",borderRadius:10,background:on?"#FFFFFF":"transparent",color:on?"#1E3A5F":"#94A3B8",fontSize:13,fontWeight:600,cursor:on?"pointer":"default",fontFamily:"Georgia,serif",touchAction:"manipulation"};}
 function Sheet(props){return h("div",{style:{position:"fixed",inset:0,background:"rgba(0,0,0,0.8)",zIndex:70,display:"flex",alignItems:"center",justifyContent:"center",padding:20}},h("div",{className:"fi",role:"dialog",style:{width:"100%",maxWidth:380,background:"#FFFFFF",borderRadius:18,padding:"22px 20px",maxHeight:"90dvh",overflowY:"auto"}},h("div",{style:{fontSize:16,fontWeight:700,color:"#1E3A5F",marginBottom:10,textAlign:"center"}},props.title),props.children));}
 function Banner(props){return h("div",{role:"alert",style:{background:props.red?"#FEE2E2":"#FEF3C7",border:"1px solid "+(props.red?"#B91C1C":"#B45309"),borderRadius:12,padding:"11px 13px",marginBottom:12,fontSize:13,lineHeight:1.5,color:"#1E293B"}},props.children);}
 
@@ -1022,6 +1019,10 @@ function App() {
 
   var [insertIdx,setInsertIdx]= useState(null);
   var [moreClubs,setMoreClubs]= useState(false);
+  var [fresh,    setFresh]    = useState(true);   // la cifra viene puesta: la primera tecla la sustituye
+  var [lenDraft, setLenDraft] = useState(null);   // longitud del hoyo mientras se teclea (null = se teclea la distancia)
+  var [showHelp, setShowHelp] = useState(false);
+  var listRef = useRef(null);
   var [undo,     setUndo]     = useState(null);
   var [saveError,setSaveError]= useState(false);
   var [corrupt,  setCorrupt]  = useState(null);
@@ -1054,7 +1055,7 @@ function App() {
     try{ var cs=read("golf-courses"); if(cs){var cd=JSON.parse(cs);if(Array.isArray(cd)){setCourses(cd);coursesRef.current=cd;}} }catch(e){}
     try{
       var nd=JSON.parse(read("golf-nav")||"null");
-      if(nd&&nd.activeId&&roundsRef.current.find(function(r){return r.id===nd.activeId;})){ setActiveId(nd.activeId); setHoleIdx(nd.holeIdx||0); setView("round"); }
+      if(nd&&nd.activeId&&roundsRef.current.find(function(r){return r.id===nd.activeId;})){ setActiveId(nd.activeId); setHoleIdx(nd.holeIdx||0); resetForm(null,nd.activeId,nd.holeIdx||0); setView("round"); }
     }catch(e){}
     setDirty(read("golf-dirty")==="1"||(roundsRef.current.length>0&&!read("golf-last-backup")));
     try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
@@ -1108,8 +1109,10 @@ function App() {
   function resetForm(rs,id,i){
     var round=(rs||roundsRef.current).find(function(r){return r.id===id;}), hh=round?round.holes[i]:null;
     var first=!!(hh&&hh.shots.length===0);
-    setEditIdx(null); setInsertIdx(null); setMoreClubs(false);
-    setForm({lie:first?"tee":"",distanceToHole:first&&hh.holeLength?String(hh.holeLength):"",club:"",miss:"",penalty:0,layup:false});
+    // Después de un golpe desde green, el siguiente también es desde green
+    var lastG=!!(hh&&hh.shots.length&&hh.shots[hh.shots.length-1].lie==="green"&&!holeDone(hh)&&hh.done!=="picked");
+    setEditIdx(null); setInsertIdx(null); setMoreClubs(false); setFresh(true); setLenDraft(null);
+    setForm({lie:first?"tee":lastG?"green":"",distanceToHole:first&&hh.holeLength?String(hh.holeLength):"",club:"",miss:"",penalty:0,layup:false});
   }
   function addRound(){
     var name = selCourse ? selCourse.name : course.trim();
@@ -1192,12 +1195,12 @@ function App() {
     updateHole(holeIdx,function(x){return Object.assign({},x,{holeLength:n});});
     if(shots.length===0) setForm(function(f){return Object.assign({},f,{lie:"tee",distanceToHole:n?String(n):""});});
   }
-  function setDone(v,label){ updateHole(holeIdx,function(x){return Object.assign({},x,{done:v});},label); if(v&&holeIdx<17) goHole(holeIdx+1); }
+  function setDone(v,label){ updateHole(holeIdx,function(x){return Object.assign({},x,{done:v});},label); if(v&&holeIdx<17) goHole(holeIdx+1); else resetForm(null,activeId,holeIdx); }
   var formClub = form.club || (form.lie==="green"?"Putter":"");
   var formOK = !!(form.lie && parseFloat(form.distanceToHole)>0 && formClub);
   function addShot(holed){
     if(!formOK)return;
-    var s={id:Date.now()+"",lie:form.lie,distanceToHole:String(form.distanceToHole),club:formClub,miss:form.miss||"",penalty:form.penalty||0,layup:form.layup||false};
+    var s={id:Date.now()+"",lie:form.lie,distanceToHole:String(parseFloat(form.distanceToHole)),club:formClub,miss:form.miss||"",penalty:form.penalty||0,layup:form.layup||false};
     var nuevo=editIdx===null&&insertIdx===null;
     updateHole(holeIdx,function(x){
       var ns=x.shots.slice();
@@ -1206,9 +1209,9 @@ function App() {
     }, holed===true?"Hoyo "+(holeIdx+1)+" terminado":nuevo?"Golpe añadido":editIdx!==null?"Golpe cambiado":"Golpe insertado");
     if(holed===true&&holeIdx<17) goHole(holeIdx+1); else cancelEdit();
   }
-  function startEdit(i){var s=shots[i];setForm({lie:s.lie,distanceToHole:s.distanceToHole,club:s.club,miss:s.miss||"",penalty:s.penalty||0,layup:s.layup||false});setEditIdx(i);setInsertIdx(null);setUndo(null);}
+  function startEdit(i){var s=shots[i];setForm({lie:s.lie,distanceToHole:s.distanceToHole,club:s.club,miss:s.miss||"",penalty:s.penalty||0,layup:s.layup||false});setEditIdx(i);setInsertIdx(null);setUndo(null);setFresh(true);setLenDraft(null);setMoreClubs(false);}
   function startInsert(i){setForm({lie:"",distanceToHole:"",club:"",miss:"",penalty:0,layup:false});setEditIdx(null);setInsertIdx(i);}
-  function cancelEdit(){setForm({lie:"",distanceToHole:"",club:"",miss:"",penalty:0,layup:false});setEditIdx(null);setInsertIdx(null);setMoreClubs(false);}
+  function cancelEdit(){resetForm(null,activeId,holeIdx);}
   function removeShot(i){
     updateHole(holeIdx,function(x){
       var wasLast=i===x.shots.length-1, ns=x.shots.filter(function(_,j){return j!==i;});
@@ -1216,13 +1219,42 @@ function App() {
     },"Golpe "+(i+1)+" borrado");
     resetForm(null,activeId,holeIdx);
   }
-  // Palos ordenados por lo que más se usa desde cada lie
+  // Teclado propio: 3 cifras y un decimal como máximo
+  function typeKey(cur,k){
+    if(k==="del") return cur.slice(0,-1);
+    if(k===".") return cur.indexOf(".")>=0?cur:(cur||"0")+".";
+    if(cur==="0") return k;
+    var p=cur.split(".");
+    if(p.length>1?p[1].length>=1:p[0].length>=3) return cur;
+    return cur+k;
+  }
+  function pressKey(k){
+    var base=function(v){return fresh&&k!=="del"?"":String(v);};
+    if(lenDraft!==null){ if(k!==".") setLenDraft(typeKey(base(lenDraft),k)); }
+    else setForm(function(f){return Object.assign({},f,{distanceToHole:typeKey(base(f.distanceToHole),k)});});
+    setFresh(false);
+  }
+  function setDist(v){ setForm(function(f){return Object.assign({},f,{distanceToHole:v});}); setFresh(true); }
+  function pickLie(id){
+    setForm(function(f){
+      var toG=id==="green", club=toG?"Putter":(f.lie==="green"&&f.club==="Putter"?"":f.club);
+      return Object.assign({},f,{lie:id,club:club},toG?{miss:"",penalty:0,layup:false}:{});
+    });
+    setMoreClubs(false);
+  }
+  // Palos ordenados por lo que más se usa a esa distancia (calle y rough juntos) y, después, desde ese lie
   var clubOrder = useMemo(function(){
-    var cnt={};
-    rounds.forEach(function(r){r.holes.forEach(function(x){x.shots.forEach(function(s){ if(s.lie===form.lie) cnt[s.club]=(cnt[s.club]||0)+1; });});});
+    var near={},cnt={},d=parseFloat(form.distanceToHole),win=Math.max(10,d*0.1);
+    function grp(l){return l==="rough"?"calle":l;}
+    rounds.forEach(function(r){r.holes.forEach(function(x){x.shots.forEach(function(s){
+      if(grp(s.lie)!==grp(form.lie)) return;
+      cnt[s.club]=(cnt[s.club]||0)+1;
+      if(d>0&&Math.abs(parseFloat(s.distanceToHole)-d)<=win) near[s.club]=(near[s.club]||0)+1;
+    });});});
     var base=form.lie==="green"?["Putter"].concat(CLUBS.slice(0,-1)):CLUBS;
-    return base.slice().sort(function(a,b){return (cnt[b]||0)-(cnt[a]||0)||base.indexOf(a)-base.indexOf(b);});
-  },[rounds,form.lie]);
+    return base.slice().sort(function(a,b){return (near[b]||0)-(near[a]||0)||(cnt[b]||0)-(cnt[a]||0)||base.indexOf(a)-base.indexOf(b);});
+  },[rounds,form.lie,form.distanceToHole]);
+  useEffect(function(){ var el=listRef.current; if(el) el.scrollTop=el.scrollHeight; },[holeIdx,shots.length,view,activeId]);
 
   // Voice
   function startVoice(){
@@ -1234,7 +1266,7 @@ function App() {
       var texts=Array.from(e.results[0]).map(function(a){return a.transcript;});
       var text=texts[0]; setVText(text);
       var parsed=parseVoice(text);
-      if(Object.keys(parsed).length>0){setForm(function(f){return Object.assign({},f,parsed);});setMoreClubs(false);setVState("ok");}
+      if(Object.keys(parsed).length>0){setForm(function(f){return Object.assign({},f,parsed);});setMoreClubs(false);setFresh(true);setLenDraft(null);setVState("ok");}
       else{setVState("error");}
       setTimeout(function(){setVState("idle");setVText("");},2200);
     };
@@ -1276,10 +1308,77 @@ function App() {
 
   if(!loaded) return h("div",{style:{textAlign:"center",padding:60,color:"#475569",fontSize:14}},"Cargando...");
 
-  return h("div",{style:{maxWidth:480,margin:"0 auto",minHeight:"100dvh",display:"flex",flexDirection:"column"}},
+  var NUM="-apple-system,system-ui,Arial,sans-serif";
+  function keyStyle(on,x){return Object.assign({height:"clamp(34px,4.7vh,42px)",padding:0,minWidth:0,border:on?"2px solid #1E3A5F":"1px solid #D4C9B4",borderRadius:8,background:on?"#1E3A5F":"#F5F0E8",color:on?"#FFFFFF":"#1E293B",fontSize:13,fontWeight:on?700:400,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation",whiteSpace:"nowrap"},x||{});}
+  function grid(n,kids,key){return h("div",{key:key,style:{display:"grid",gridTemplateColumns:"repeat("+n+",minmax(0,1fr))",gap:5,marginBottom:6}},kids);}
+
+  // Barra superior de la ronda
+  function roundTop(){
+    var st=roundStats(activeRound), top={padding:"9px 11px",border:"1px solid rgba(255,255,255,0.4)",borderRadius:8,background:"transparent",color:"#FFFFFF",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation",flexShrink:0};
+    return h("div",{style:{display:"flex",alignItems:"center",gap:9,padding:"calc(6px + env(safe-area-inset-top)) 10px 6px",background:"#1E3A5F",color:"#FFFFFF",flexShrink:0}},
+      h("button",{onClick:function(){clearNavState();setView("home");},style:top},"Salir"),
+      h("button",{"aria-label":"Editar datos de la ronda",onClick:function(){setEditRound({id:activeRound.id,course:activeRound.course,date:activeRound.date,tee:activeRound.tee||""});},style:{flex:1,minWidth:0,background:"none",border:"none",padding:0,textAlign:"left",fontFamily:"Georgia,serif",color:"#FFFFFF",cursor:"pointer"}},
+        h("div",{style:{fontSize:13,fontWeight:700,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},activeRound.course),
+        h("div",{style:{fontSize:11,color:"#CBD5E1",display:"flex",gap:5,alignItems:"center",whiteSpace:"nowrap"}},fmtDate(activeRound.date),teeDot(activeRound.tee))
+      ),
+      st&&[["Score",fmtScore(st.score)],["Putts",st.totalPutts],["SG",fmt(st.sgTotal,1)]].map(function(x){return h("div",{key:x[0],style:{textAlign:"center",flexShrink:0}},h("div",{style:{fontSize:15,fontWeight:700}},x[1]),h("div",{style:{fontSize:11,color:"#CBD5E1"}},x[0]));}),
+      h("button",{"aria-label":"Ayuda",onClick:function(){setShowHelp(true);},style:top},"?")
+    );
+  }
+
+  // Panel fijo para apuntar golpes: no usa el teclado del móvil
+  function entryPanel(){
+    var len=lenDraft!==null, green=form.lie==="green", editing=editIdx!==null||insertIdx!==null, done=holeDone(hole), picked=hole.done==="picked";
+    var val=String(len?lenDraft:form.distanceToHole);
+    // Sin nada tecleado, «Embocada» cierra el hoyo con el último golpe apuntado
+    var lastIn=!editing&&!val&&shots.length>0&&!done&&!picked;
+    var title=len?"Longitud del hoyo":editIdx!==null?"Editar golpe "+(editIdx+1):insertIdx!==null?"Insertar antes del "+(insertIdx+1):picked?"Bola levantada":done?"Terminado: "+strokesOf(shots)+" ("+fmtScore(strokesOf(shots)-hole.par)+")":"Golpe "+(shots.length+1);
+    var tb=Object.assign({},smallBtn,{padding:"0 10px",height:32,whiteSpace:"nowrap"});
+    var act={height:"clamp(44px,6vh,52px)",padding:0,fontSize:16};
+    var plain={cursor:"pointer",border:"1px solid #D4C9B4",color:"#1E3A5F",background:"#FFFFFF"};
+    var clubs=clubOrder.slice(0,4); if(formClub&&clubs.indexOf(formClub)<0) clubs=[formClub].concat(clubs.slice(0,3));
+    function clubKey(c){return h("button",{key:c,onClick:function(){setForm(function(f){return Object.assign({},f,{club:c});});setMoreClubs(false);},style:keyStyle(formClub===c)},c);}
+    function quick(v){return h("button",{key:v,"aria-label":v.replace(".",",")+" metros",onClick:function(){setDist(v);},style:keyStyle(form.distanceToHole===v,{fontSize:16,fontFamily:NUM})},v.replace(".",","));}
+    var more=h("button",{key:"_mas",onClick:function(){setMoreClubs(!moreClubs);},style:keyStyle(moreClubs)},moreClubs?"Cerrar":green?(formClub==="Putter"?"Palo…":formClub):"Más…");
+    return h("div",{style:{flexShrink:0,background:"#FFFFFF",borderTop:"2px solid #1E3A5F",padding:"6px 10px calc(6px + env(safe-area-inset-bottom))"}},
+      h("div",{style:{display:"flex",alignItems:"center",gap:6,height:32,marginBottom:6}},
+        h("span",{style:{flex:1,minWidth:0,fontSize:15,fontWeight:700,color:done&&!editing&&!len?"#15803D":"#1E3A5F",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},title),
+        undo&&!editing&&!len&&h("button",{"aria-label":"Deshacer: "+undo.label,onClick:doUndo,style:Object.assign({},tb,{background:"#1E293B",color:"#FFFFFF"})},"↶ Deshacer"),
+        editIdx!==null&&!len&&[h("button",{key:"i",onClick:function(){startInsert(editIdx);},style:tb},"+ Insertar antes"),h("button",{key:"b",onClick:function(){removeShot(editIdx);},style:Object.assign({},tb,{color:"#B91C1C"})},"Borrar")],
+        !editing&&!len&&shots.length>0&&(done||picked
+          ? h("button",{onClick:function(){setDone(false);},style:tb},"Reabrir")
+          : h("button",{onClick:function(){setDone("picked","Bola levantada en el hoyo "+(holeIdx+1));},style:tb},"Levanté la bola"))
+      ),
+      !len&&grid(5,LIES.map(function(l){var on=form.lie===l.id;return h("button",{key:l.id,"aria-pressed":on,onClick:function(){pickLie(l.id);},style:keyStyle(on,{fontWeight:700,color:on?"#FFFFFF":l.col,background:on?l.col:"#F5F0E8",border:on?"2px solid "+l.col:"1px solid #D4C9B4"})},l.label);}),"lie"),
+      h("div",{style:{display:"flex",gap:6,marginBottom:6}},
+        h("div",{"aria-label":len?"Longitud del hoyo en metros":"Distancia al hoyo en metros",role:"status",style:{flex:1,height:"clamp(38px,5.2vh,46px)",display:"flex",alignItems:"center",justifyContent:"center",gap:6,border:"2px solid #1E3A5F",borderRadius:8,color:"#1E3A5F",minWidth:0}},
+          vText&&vState!=="idle"?h("span",{style:{fontSize:13,color:vCol,fontStyle:"italic",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},"«"+vText+"»")
+          :val?[h("span",{key:"v",style:{fontSize:27,fontWeight:700,fontFamily:NUM}},val.replace(".",",")),h("span",{key:"m",style:{fontSize:15}},"m")]:h("span",{style:{fontSize:15,color:"#475569"}},len?"Metros del hoyo":"Metros al hoyo")),
+        !len&&h("button",{onClick:startVoice,style:{padding:"0 13px",border:"1px solid "+vBdr,borderRadius:8,cursor:"pointer",fontFamily:"Georgia,serif",fontSize:13,background:vBg,color:vCol,animation:vAnim,flexShrink:0,touchAction:"manipulation"}},vIcon+" "+vLabel)
+      ),
+      !len&&(green
+        ? [grid(5,["0.1","0.2","0.3","0.4","0.5"].map(quick),"q1"),grid(5,["1","2","3","4"].map(quick).concat(more),"q2")]
+        : [grid(5,clubs.map(clubKey).concat(more),"c"),
+           grid(6,MISS_OPTS.map(function(o){var on=form.miss===o.id;return h("button",{key:o.id,"aria-label":"Fallo "+o.id,onClick:function(){setForm(function(f){return Object.assign({},f,{miss:on?"":o.id});});},style:keyStyle(on,{fontSize:12,color:on?"#FFFFFF":o.col,background:on?o.col:"#F5F0E8"})},o.label);}).concat([
+             h("button",{key:"pen","aria-label":"Penalidad",onClick:function(){setForm(function(f){return Object.assign({},f,{penalty:((f.penalty||0)+1)%3});});},style:keyStyle(form.penalty>0,{fontSize:12,color:form.penalty>0?"#FFFFFF":"#B91C1C",background:form.penalty>0?"#B91C1C":"#F5F0E8"})},form.penalty>0?"Pen +"+form.penalty:"Pen."),
+             h("button",{key:"lay",onClick:function(){setForm(function(f){return Object.assign({},f,{layup:!f.layup});});},style:keyStyle(form.layup,{fontSize:12,color:form.layup?"#FFFFFF":"#7E22CE",background:form.layup?"#7E22CE":"#F5F0E8"})},"Lay up")]),"m")]),
+      moreClubs&&!len
+        ? grid(4,CLUBS.map(function(c){return h("button",{key:c,onClick:function(){setForm(function(f){return Object.assign({},f,{club:c});});setMoreClubs(false);},style:keyStyle(formClub===c,{height:"clamp(38px,5.4vh,48px)",fontSize:15})},c);}),"all")
+        : grid(3,["1","2","3","4","5","6","7","8","9",".","0","del"].map(function(k){return h("button",{key:k,"aria-label":k==="del"?"Borrar cifra":k==="."?"Coma":k,onClick:function(){pressKey(k);},style:keyStyle(false,{height:"clamp(38px,5.4vh,48px)",fontSize:22,fontFamily:NUM,background:"#EBE5D8",visibility:len&&k==="."?"hidden":"visible"})},k==="del"?"⌫":k==="."?",":k);}),"k"),
+      h("div",{style:{display:"flex",gap:8}},
+        len ? [h("button",{key:"g",onClick:function(){setHoleLength(lenDraft);setLenDraft(null);setFresh(true);},style:Object.assign({},pbtn(true),act,{flex:2})},"✓ Guardar longitud"),h("button",{key:"c",onClick:function(){setLenDraft(null);setFresh(true);},style:Object.assign({},pbtn(false),act,plain)},"Cancelar")]
+        : editing ? [h("button",{key:"g",onClick:function(){addShot(false);},disabled:!formOK,style:Object.assign({},pbtn(formOK),act,{flex:2})},editIdx!==null?"✓ Guardar cambios":"✓ Insertar golpe"),h("button",{key:"c",onClick:cancelEdit,style:Object.assign({},pbtn(false),act,plain)},"Cancelar")]
+        : [h("button",{key:"a",onClick:function(){addShot(false);},disabled:!formOK,style:Object.assign({},pbtn(formOK),act)},"+ Añadir golpe"),
+           h("button",{key:"h",onClick:function(){if(lastIn)setDone(true,"Hoyo "+(holeIdx+1)+" terminado");else addShot(true);},disabled:!formOK&&!lastIn,style:Object.assign({},pbtn(formOK||lastIn),act,formOK||lastIn?{background:"#15803D"}:{})},lastIn?"⛳ El último entró":"⛳ Embocada")]
+      )
+    );
+  }
+
+  var inRound=view==="round"&&!!activeRound;
+  return h("div",{style:Object.assign({maxWidth:480,margin:"0 auto",display:"flex",flexDirection:"column"},inRound?{position:"fixed",inset:0,overflow:"hidden",background:"#F5F0E8"}:{minHeight:"100dvh"})},
 
     // ── TOP HEADER
-    h("div",{style:{padding:"14px 16px 10px",background:"linear-gradient(180deg,#1E3A5F 0%,#172D4A 100%)",borderBottom:"1px solid #D4C9B4",flexShrink:0}},
+    !inRound&&h("div",{style:{padding:"calc(14px + env(safe-area-inset-top)) 16px 10px",background:"linear-gradient(180deg,#1E3A5F 0%,#172D4A 100%)",borderBottom:"1px solid #D4C9B4",flexShrink:0}},
       h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between"}},
         h("div",null,
           h("div",{style:{fontSize:11,letterSpacing:"0.4em",color:"#93C5FD",textTransform:"uppercase",marginBottom:3}},"⛳ Mi Golf"),
@@ -1294,7 +1393,8 @@ function App() {
     ),
 
     // ── SCROLLABLE CONTENT
-    h("div",{style:{flex:1,overflowY:"auto",padding:"12px 14px 80px"}},
+    inRound&&roundTop(),
+    h("div",{style:inRound?{flex:"1 1 0",minHeight:0,overflowY:"auto",display:"flex",flexDirection:"column",padding:"6px 10px 0"}:{flex:1,overflowY:"auto",padding:"12px 14px 80px"}},
 
       // ── AVISOS
       saveError&&h(Banner,{red:true},h("b",null,"No se ha podido guardar en el móvil. "),"No cierres la app: exporta la copia ahora. ",h("button",{onClick:exportBackup,style:smallBtn},"Exportar copia")),
@@ -1305,7 +1405,7 @@ function App() {
           corrupt.snap&&h("button",{onClick:function(){resolveCorrupt(true);},style:smallBtn},"Recuperar copia"),
           h("button",{onClick:function(){downloadText("mi-golf-danado-"+localToday()+".txt",corrupt.raw);},style:smallBtn},"Descargar lo dañado"),
           h("button",{onClick:function(){if(window.confirm("¿Seguir sin recuperar las rondas?"))resolveCorrupt(false);},style:smallBtn},"Seguir sin recuperar"))),
-      undo&&h("div",{role:"status",style:{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:"calc("+(view==="round"&&activeRound?128:70)+"px + env(safe-area-inset-bottom))",width:"calc(100% - 24px)",maxWidth:456,background:"#1E293B",color:"#FFFFFF",borderRadius:10,padding:"6px 6px 6px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:13,zIndex:45}},
+      undo&&!inRound&&h("div",{role:"status",style:{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:"calc(70px + env(safe-area-inset-bottom))",width:"calc(100% - 24px)",maxWidth:456,background:"#1E293B",color:"#FFFFFF",borderRadius:10,padding:"6px 6px 6px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:13,zIndex:45}},
         h("span",null,undo.label),h("button",{onClick:doUndo,style:{padding:"9px 14px",border:"none",borderRadius:8,background:"#FFFFFF",color:"#1E3A5F",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif"}},"Deshacer")),
 
       // ── RESTAURAR COPIA
@@ -1399,7 +1499,7 @@ function App() {
 
       // ── MODAL: course card editor
       showCourseEditor&&editCourse&&h("div",{style:{position:"fixed",inset:0,background:"rgba(0,0,0,0.92)",zIndex:60,overflowY:"auto"}},
-        h("div",{className:"fi",style:{maxWidth:480,margin:"0 auto",background:"#FFFFFF",minHeight:"100dvh",padding:"20px 16px 40px"}},
+        h("div",{className:"fi",style:{maxWidth:480,margin:"0 auto",background:"#FFFFFF",minHeight:"100dvh",padding:"calc(20px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))"}},
           h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}},
             h("div",{style:{fontSize:13,fontWeight:700,color:"#15803D",letterSpacing:"0.1em",textTransform:"uppercase"}},"Tarjeta de campo"),
             h("button",{onClick:closeCourseEditor,
@@ -1593,134 +1693,54 @@ function App() {
       ),
 
       // ══ ROUND VIEW
-      view==="round"&&h("div",null,
-        !activeRound
-          ? h("div",{style:{textAlign:"center",padding:40}},h("button",{onClick:openNewRound,style:Object.assign({},pbtn(true),{padding:"13px 28px",width:"auto"})},"+ Nueva ronda"))
-          : h("div",{style:{paddingBottom:70}},
-              // Cabecera de la ronda
-              (function(){
-                var st=roundStats(activeRound);
-                return h("div",{style:Object.assign({},C.card,{marginBottom:8,padding:"9px 12px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8})},
-                  h("button",{"aria-label":"Editar datos de la ronda",onClick:function(){setEditRound({id:activeRound.id,course:activeRound.course,date:activeRound.date,tee:activeRound.tee||""});},style:{background:"none",border:"none",padding:0,textAlign:"left",fontFamily:"Georgia,serif",cursor:"pointer",minWidth:0}},
-                    h("div",{style:{fontSize:14,fontWeight:700,color:"#1E3A5F",display:"flex",alignItems:"center",gap:6}},h("span",{style:{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},activeRound.course),teeDot(activeRound.tee)),
-                    h("div",{style:{fontSize:11,color:"#475569",marginTop:2}},fmtDate(activeRound.date)+" ✏️")
-                  ),
-                  st&&h("div",{style:{display:"flex",gap:11,flexShrink:0}},
-                    [{l:"Score",v:fmtScore(st.score),c:st.score>0?"#B91C1C":"#15803D"},{l:"GIR",v:st.girCount+"/"+st.holesPlayed},{l:"Putts",v:st.totalPutts},{l:"SG",v:fmt(st.sgTotal,1),c:sgCol(st.sgTotal)}].map(function(x){return h("div",{key:x.l,style:{textAlign:"center"}},h("div",{style:{fontSize:15,fontWeight:700,color:x.c||"#1E3A5F"}},x.v),h("div",{style:{fontSize:10,color:"#475569"}},x.l));})
-                  )
+      showHelp&&h(Sheet,{title:"Ayuda"},
+        h("p",{style:{fontSize:14,lineHeight:1.6}},"Marca dónde está la bola, teclea los metros al hoyo y elige el palo. Salen primero los palos que más usas a esa distancia."),
+        h("p",{style:{fontSize:14,lineHeight:1.6}},"«Embocada» guarda el golpe y cierra el hoyo. Si no has tecleado nada, da por embocado el último golpe apuntado."),
+        h("p",{style:{fontSize:14,lineHeight:1.6}},"«Pen.» suma 1 o 2 golpes: anótala en el golpe que la provocó. Toca un golpe de la lista para corregirlo, borrarlo o insertar otro antes. Toca la longitud del hoyo para cambiarla."),
+        h("p",{style:{fontSize:14,lineHeight:1.6}},"Voz: «calle ciento veinte hierro siete», «green dos metros y medio»."),
+        h("button",{onClick:function(){setShowHelp(false);},style:Object.assign({},pbtn(true),{width:"100%"})},"Cerrar")),
+      view==="round"&&(!activeRound
+        ? h("div",{style:{textAlign:"center",padding:40}},h("button",{onClick:openNewRound,style:Object.assign({},pbtn(true),{padding:"13px 28px",width:"auto"})},"+ Nueva ronda"))
+        : h("div",{style:{flex:"1 1 0",minHeight:190,display:"flex",flexDirection:"column"}},
+            // Selector de hoyo
+            h("div",{style:{display:"grid",gridTemplateColumns:"repeat(9,1fr)",gap:3,flexShrink:0}},
+              activeRound.holes.map(function(x,i){
+                var active=i===holeIdx,ok=holeDone(x),d=ok?strokesOf(x.shots)-x.par:null;
+                var tag=ok?(d>0?"+"+d:d===0?"=":String(d)):x.done==="picked"?"✕":x.shots.length?"…":" ";
+                return h("button",{key:i,"aria-label":"Hoyo "+(i+1),onClick:function(){goHole(i);},style:{height:"clamp(32px,4.4vh,38px)",padding:0,border:active?"2px solid #15803D":ok?"2px solid #1E3A5F":"1px solid #D4C9B4",borderRadius:7,background:active?"#1E3A5F":"#EBE5D8",color:active?"#FFFFFF":"#1E3A5F",fontSize:14,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",lineHeight:1,touchAction:"manipulation"}},
+                  h("div",null,i+1),
+                  h("div",{style:{fontSize:11,color:active?"#FFFFFF":d>0?"#B91C1C":d!==null?"#15803D":"#475569"}},tag)
                 );
-              })(),
-
-              // Selector de hoyo
-              h("div",{style:{display:"grid",gridTemplateColumns:"repeat(9,1fr)",gap:4,marginBottom:8}},
-                activeRound.holes.map(function(x,i){
-                  var active=i===holeIdx,ok=holeDone(x),d=ok?strokesOf(x.shots)-x.par:null;
-                  var tag=ok?(d>0?"+"+d:d===0?"=":String(d)):x.done==="picked"?"✕":x.shots.length?"…":" ";
-                  return h("button",{key:i,"aria-label":"Hoyo "+(i+1),onClick:function(){goHole(i);},style:{height:40,padding:0,border:active?"2px solid #15803D":ok?"2px solid #1E3A5F":"1px solid #D4C9B4",borderRadius:8,background:active?"#1E3A5F":"#EBE5D8",color:active?"#FFFFFF":"#1E3A5F",fontSize:14,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",lineHeight:1.05,touchAction:"manipulation"}},
-                    h("div",null,i+1),
-                    h("div",{style:{fontSize:11,color:active?"#FFFFFF":d>0?"#B91C1C":d!==null?"#15803D":"#475569"}},tag)
-                  );
-                })
+              })
+            ),
+            // Hoyo, par y longitud
+            h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"6px 0",flexShrink:0}},
+              h("div",{style:{fontSize:19,fontWeight:700,color:"#1E3A5F",whiteSpace:"nowrap"}},"Hoyo "+(holeIdx+1)),
+              h("div",{style:{display:"flex",alignItems:"center",gap:4}},
+                h("span",{style:{fontSize:12,color:"#475569"}},"Par"),
+                [3,4,5].map(function(p){var on=hole.par===p;return h("button",{key:p,"aria-label":"Par "+p,onClick:function(){setPar(p);},style:{width:34,height:32,borderRadius:6,border:on?"2px solid #15803D":"1px solid #D4C9B4",background:on?"#1E3A5F":"#EBE5D8",color:on?"#FFFFFF":"#475569",fontSize:14,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},p);})
               ),
-
-              hole&&h("div",{style:Object.assign({},C.card,{padding:"10px 12px"})},
-                // Hoyo, par y longitud en una línea
-                h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:9}},
-                  h("div",{style:{fontSize:20,fontWeight:700,color:"#1E3A5F",whiteSpace:"nowrap"}},"Hoyo "+(holeIdx+1)),
-                  h("div",{style:{display:"flex",alignItems:"center",gap:4}},
-                    h("span",{style:{fontSize:12,color:"#475569"}},"Par"),
-                    [3,4,5].map(function(p){var on=hole.par===p;return h("button",{key:p,onClick:function(){setPar(p);},style:{width:32,height:32,borderRadius:6,border:on?"2px solid #15803D":"1px solid #D4C9B4",background:on?"#1E3A5F":"#EBE5D8",color:on?"#FFFFFF":"#475569",fontSize:14,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},p);})
-                  ),
-                  h("div",{style:{display:"flex",alignItems:"center",gap:3}},
-                    h("input",{type:"number",inputMode:"numeric","aria-label":"Longitud del hoyo en metros",placeholder:"Largo",value:hole.holeLength||"",onChange:function(e){setHoleLength(e.target.value);},style:Object.assign({},C.inp,{width:66,padding:"6px 4px",textAlign:"center"})}),
-                    h("span",{style:{fontSize:12,color:"#475569"}},"m")
-                  )
-                ),
-
-                // Lista de golpes: tocar para editar
-                shots.length>0&&h("div",{style:{marginBottom:9}},
-                  swSG.map(function(s,idx){
-                    var li=LIES.find(function(l){return l.id===s.lie;})||{label:s.lie,col:"#475569"};
-                    var mo=MISS_OPTS.find(function(m){return m.id===s.miss;});
-                    return h("button",{key:s.id||idx,"aria-label":"Editar golpe "+(idx+1),onClick:function(){startEdit(idx);},style:{width:"100%",display:"flex",alignItems:"center",gap:7,padding:"8px 9px",marginBottom:3,background:editIdx===idx?"#EBE5D8":"#FFFFFF",borderRadius:8,border:editIdx===idx?"2px solid #15803D":"1px solid #D4C9B4",fontFamily:"Georgia,serif",cursor:"pointer",textAlign:"left",color:"#1E3A5F",touchAction:"manipulation"}},
-                      h("span",{style:{fontSize:12,fontWeight:700,width:12,flexShrink:0}},idx+1),
-                      h("span",{style:{fontSize:12,fontWeight:700,color:li.col,width:44,flexShrink:0}},li.label),
-                      h("span",{style:{fontSize:13,fontWeight:600,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},s.club),
-                      mo&&h("span",{style:{fontSize:12,color:mo.col,flexShrink:0}},mo.label.charAt(0)),
-                      s.penalty>0&&h("span",{style:{fontSize:12,fontWeight:700,color:"#B91C1C",flexShrink:0}},"P+"+s.penalty),
-                      s.layup&&h("span",{style:{fontSize:12,flexShrink:0}},"🎯"),
-                      h("span",{style:{fontSize:13,flexShrink:0}},s.distanceToHole+" m"),
-                      h("span",{style:{fontSize:13,fontWeight:700,width:42,textAlign:"right",flexShrink:0,color:sgCol(s.sg)}},fmt(s.sg,2))
-                    );
-                  }),
-                  h("div",{style:{display:"flex",flexWrap:"wrap",gap:6,alignItems:"center",marginTop:6}},
-                    holeDone(hole)
-                      ? h("span",{style:{fontSize:13,fontWeight:700,color:"#15803D",flex:1}},"✓ Terminado: "+strokesOf(shots)+" golpes ("+fmtScore(strokesOf(shots)-hole.par)+")")
-                      : hole.done==="picked"
-                        ? h("span",{style:{fontSize:13,fontWeight:700,color:"#B45309",flex:1}},"Bola levantada: no cuenta en las medias")
-                        : h("span",{style:{fontSize:12,color:"#475569",flex:1}},"Hoyo sin terminar"),
-                    (holeDone(hole)||hole.done==="picked")
-                      ? h("button",{onClick:function(){setDone(false);},style:smallBtn},"Reabrir")
-                      : [h("button",{key:"e",onClick:function(){setDone(true,"Hoyo "+(holeIdx+1)+" terminado");},style:smallBtn},"El último entró"),
-                         h("button",{key:"p",onClick:function(){setDone("picked","Bola levantada en el hoyo "+(holeIdx+1));},style:smallBtn},"Levanté la bola")]
-                  )
-                ),
-
-                // Formulario
-                h("div",{style:{borderTop:"1px solid #D4C9B4",paddingTop:9}},
-                  h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8,gap:6}},
-                    h("span",{style:{fontSize:14,fontWeight:700,color:"#1E3A5F"}},editIdx!==null?"Editar golpe "+(editIdx+1):insertIdx!==null?"Insertar antes del golpe "+(insertIdx+1):"Golpe "+(shots.length+1)),
-                    editIdx!==null&&h("div",{style:{display:"flex",gap:6}},
-                      h("button",{onClick:function(){startInsert(editIdx);},style:smallBtn},"+ Insertar antes"),
-                      h("button",{onClick:function(){removeShot(editIdx);},style:Object.assign({},smallBtn,{color:"#B91C1C"})},"Borrar")
-                    )
-                  ),
-                  h("div",{style:{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:4,marginBottom:8}},
-                    LIES.map(function(l){var on=form.lie===l.id;return h("button",{key:l.id,onClick:function(){setForm(function(f){
-                        var toG=l.id==="green", club=toG?"Putter":(f.lie==="green"&&f.club==="Putter"?"":f.club);
-                        return Object.assign({},f,{lie:l.id,club:club},toG?{miss:"",penalty:0,layup:false}:{});
-                      });setMoreClubs(false);},style:{height:42,padding:0,border:on?"2px solid "+l.col:"1px solid #D4C9B4",borderRadius:8,background:on?l.col:"#F5F0E8",color:on?"#FFFFFF":l.col,fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},l.label);})
-                  ),
-                  h("div",{style:{display:"flex",gap:6,alignItems:"center",marginBottom:8}},
-                    h("input",{type:"number",inputMode:"decimal",step:"0.1",min:"0","aria-label":"Distancia al hoyo en metros",placeholder:"Metros al hoyo",value:form.distanceToHole,onChange:function(e){var v=e.target.value;setForm(function(f){return Object.assign({},f,{distanceToHole:v});});},style:Object.assign({},C.inp,{flex:1,minWidth:0,fontSize:18,padding:"9px 11px"})}),
-                    h("button",{onClick:startVoice,style:{padding:"11px 13px",border:"1px solid "+vBdr,borderRadius:8,cursor:"pointer",fontFamily:"Georgia,serif",fontSize:13,background:vBg,color:vCol,animation:vAnim,flexShrink:0,touchAction:"manipulation"}},vIcon+" "+vLabel)
-                  ),
-                  vText&&vState!=="idle"&&h("div",{style:{marginBottom:8,fontSize:13,color:vCol,fontStyle:"italic"}},'"'+vText+'"'),
-                  h("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:4,marginBottom:8}},
-                    (function(){
-                      var list=moreClubs?clubOrder:clubOrder.slice(0,7);
-                      if(formClub&&list.indexOf(formClub)<0) list=[formClub].concat(list.slice(0,6));
-                      return list.map(function(c){var on=formClub===c;return h("button",{key:c,onClick:function(){setForm(function(f){return Object.assign({},f,{club:c});});},style:clubBtn(on)},c);})
-                        .concat(h("button",{key:"_mas",onClick:function(){setMoreClubs(!moreClubs);},style:clubBtn(false)},moreClubs?"Menos":"Más…"));
-                    })()
-                  ),
-                  form.lie&&form.lie!=="green"&&h("div",{style:{display:"grid",gridTemplateColumns:"repeat(6,1fr)",gap:4}},
-                    MISS_OPTS.map(function(o){var on=form.miss===o.id;return h("button",{key:o.id,"aria-label":"Fallo "+o.id,onClick:function(){setForm(function(f){return Object.assign({},f,{miss:on?"":o.id});});},style:optBtn(on,o.col)},o.label);})
-                      .concat([
-                        h("button",{key:"pen","aria-label":"Penalidad",onClick:function(){setForm(function(f){return Object.assign({},f,{penalty:((f.penalty||0)+1)%3});});},style:optBtn(form.penalty>0,"#B91C1C")},form.penalty>0?"Pen +"+form.penalty:"Pen."),
-                        h("button",{key:"lay",onClick:function(){setForm(function(f){return Object.assign({},f,{layup:!f.layup});});},style:optBtn(form.layup,"#7E22CE")},"Lay up")
-                      ])
-                  ),
-                  h("details",{style:{marginTop:8,fontSize:12,color:"#475569"}},h("summary",{style:{cursor:"pointer"}},"Ayuda"),
-                    h("div",{style:{lineHeight:1.6,marginTop:4}},"Voz: «calle ciento veinte hierro siete», «bunker veinte cincuenta y ocho», «green dos metros y medio». Iconos: fallo a izquierda, derecha, largo o corto. «Pen.» suma 1 o 2 golpes de penalidad: anótala en el golpe que la provocó. Toca un golpe de la lista para corregirlo, borrarlo o insertar otro antes."))
-                )
-              ),
-
-              h("div",{style:{display:"flex",gap:8}},
-                h("button",{onClick:function(){goHole(holeIdx-1);},disabled:holeIdx===0,style:navBtn(holeIdx>0)},"← Anterior"),
-                h("button",{onClick:function(){clearNavState();setView("home");},style:navBtn(true)},"Salir"),
-                h("button",{onClick:function(){goHole(holeIdx+1);},disabled:holeIdx===17,style:navBtn(holeIdx<17)},"Siguiente →")
-              ),
-
-              // Botones siempre visibles
-              h("div",{style:{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:"calc(58px + max(6px,env(safe-area-inset-bottom)))",width:"100%",maxWidth:480,background:"#FFFFFF",borderTop:"1px solid #D4C9B4",padding:"8px 12px",display:"flex",gap:8,zIndex:35}},
-                (editIdx!==null||insertIdx!==null)
-                  ? [h("button",{key:"g",onClick:function(){addShot(false);},disabled:!formOK,style:Object.assign({},pbtn(formOK),{flex:2})},editIdx!==null?"✓ Guardar cambios":"✓ Insertar golpe"),
-                     h("button",{key:"c",onClick:function(){resetForm(null,activeId,holeIdx);},style:Object.assign({},pbtn(false),{cursor:"pointer",border:"1px solid #D4C9B4"})},"Cancelar")]
-                  : [h("button",{key:"a",onClick:function(){addShot(false);},disabled:!formOK,style:pbtn(formOK)},"+ Añadir golpe"),
-                     h("button",{key:"h",onClick:function(){addShot(true);},disabled:!formOK,style:Object.assign({},pbtn(formOK),formOK?{background:"#15803D"}:{})},"⛳ Embocada")]
-              )
+              h("button",{"aria-label":"Cambiar la longitud del hoyo",onClick:function(){setLenDraft(hole.holeLength?String(hole.holeLength):"");setFresh(true);setMoreClubs(false);},style:keyStyle(lenDraft!==null,{height:32,minWidth:74,padding:"0 8px",fontSize:14})},hole.holeLength?hole.holeLength+" m":"Largo…")
+            ),
+            // Lista de golpes: tocar para editar
+            h("div",{ref:listRef,style:{flex:"1 1 0",minHeight:60,overflowY:"auto"}},
+              shots.length===0&&h("div",{style:{fontSize:13,color:"#475569",padding:"8px 2px"}},"Sin golpes en este hoyo."),
+              swSG.map(function(s,idx){
+                var li=LIES.find(function(l){return l.id===s.lie;})||{label:s.lie,col:"#475569"};
+                var mo=MISS_OPTS.find(function(m){return m.id===s.miss;});
+                return h("button",{key:s.id||idx,"aria-label":"Editar golpe "+(idx+1),onClick:function(){startEdit(idx);},style:{width:"100%",display:"flex",alignItems:"center",gap:7,height:32,padding:"0 9px",marginBottom:3,background:editIdx===idx?"#EBE5D8":"#FFFFFF",borderRadius:7,border:editIdx===idx?"2px solid #15803D":"1px solid #D4C9B4",fontFamily:"Georgia,serif",cursor:"pointer",textAlign:"left",color:"#1E3A5F",touchAction:"manipulation"}},
+                  h("span",{style:{fontSize:12,fontWeight:700,width:14,flexShrink:0}},idx+1),
+                  h("span",{style:{fontSize:12,fontWeight:700,color:li.col,width:44,flexShrink:0}},li.label),
+                  h("span",{style:{fontSize:13,fontWeight:600,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},s.club),
+                  mo&&h("span",{style:{fontSize:12,color:mo.col,flexShrink:0}},mo.label.charAt(0)),
+                  s.penalty>0&&h("span",{style:{fontSize:12,fontWeight:700,color:"#B91C1C",flexShrink:0}},"P+"+s.penalty),
+                  s.layup&&h("span",{style:{fontSize:12,flexShrink:0}},"🎯"),
+                  h("span",{style:{fontSize:13,flexShrink:0}},String(s.distanceToHole).replace(".",",")+" m"),
+                  h("span",{style:{fontSize:13,fontWeight:700,width:42,textAlign:"right",flexShrink:0,color:sgCol(s.sg)}},fmt(s.sg,2))
+                );
+              })
             )
+          )
       ),
 
       // ══ STATS VIEW
@@ -2034,8 +2054,10 @@ function App() {
       )
     ),
 
+    inRound&&entryPanel(),
+
     // ── BOTTOM NAV
-    h("div",{style:{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"#1E3A5F",borderTop:"1px solid #D4C9B4",display:"flex",padding:"6px 10px",paddingBottom:"max(6px,env(safe-area-inset-bottom))",zIndex:40}},
+    !inRound&&h("div",{style:{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:480,background:"#1E3A5F",borderTop:"1px solid #D4C9B4",display:"flex",padding:"6px 10px",paddingBottom:"max(6px,env(safe-area-inset-bottom))",zIndex:40}},
       [["home","🏠","Inicio"],["round","⛳","Ronda"],["stats","📊","Stats"]].map(function(item){
         var id=item[0],icon=item[1],lbl=item[2];
         var isActive=view===id;
