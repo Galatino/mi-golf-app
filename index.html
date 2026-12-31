@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- v20260329184602 -->
+<!-- v20261231 -->
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
@@ -13,11 +13,11 @@
 <meta name="theme-color" content="#F5F0E8"/>
 <link rel="apple-touch-startup-image" href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"/>
 <title>Mi Golf</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script defer crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script defer crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script defer crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 body{margin:0;background:#F5F0E8;font-family:Georgia,serif;color:#1E293B;overscroll-behavior:none;}
@@ -64,7 +64,7 @@ var SG_TABLES = {
     [155.4,3.03],[160.0,3.06],[164.6,3.08],[169.2,3.11],[173.7,3.13],[178.3,3.16],[182.9,3.19],[192.0,3.26],
     [201.2,3.32],[210.3,3.39],[219.5,3.45],[228.6,3.52],[237.7,3.58],[246.9,3.63],[256.0,3.69],[265.2,3.74],
     [274.3,3.78],[292.6,3.84],[310.9,3.88],[329.2,3.95],[347.5,4.03],[365.8,4.11],[384.0,4.15],[402.3,4.2],
-    [420.6,4.29],[438.9,4.4],[457.2,4.53],[475.5,4.85],[493.8,4.97],[512.1,5.05],[530.4,5.1],[548.6,5.13]],
+    [420.6,4.29],[438.9,4.4],[457.2,4.53],[475.5,4.66],[493.8,4.78],[512.1,4.86],[530.4,4.91],[548.6,4.94]],
   rough: [
     [9.1,2.4],[13.7,2.5],[18.3,2.57],[22.9,2.64],[27.4,2.69],[32.0,2.74],[36.6,2.78],[41.1,2.82],
     [45.7,2.85],[50.3,2.88],[54.9,2.91],[59.4,2.92],[64.0,2.93],[68.6,2.95],[73.2,2.96],[77.7,2.97],
@@ -88,17 +88,17 @@ var SG_TABLES = {
 // ─── CONSTANTS ───────────────────────────────────────────────────────────────
 var CLUBS = ["Driver","Madera 3","Híbrido 2","Híbrido 3","Híbrido 4","Hierro 4","Hierro 5","Hierro 6","Hierro 7","Hierro 8","Hierro 9","PW","54","58","Putter"];
 var LIES = [
-  {id:"tee",    label:"Tee",    icon:"▲", col:"#15803D"},
-  {id:"calle",  label:"Calle",  icon:"◆", col:"#86efac"},
-  {id:"rough",  label:"Rough",  icon:"✦", col:"#a3e635"},
-  {id:"bunker", label:"Bunker", icon:"◉", col:"#fbbf24"},
-  {id:"green",  label:"Green",  icon:"⬤", col:"#34d399"},
+  {id:"tee",    label:"Tee",    icon:"▲", col:"#1D4ED8"},
+  {id:"calle",  label:"Calle",  icon:"◆", col:"#3F7D20"},
+  {id:"rough",  label:"Rough",  icon:"✦", col:"#4D6B0F"},
+  {id:"bunker", label:"Bunker", icon:"◉", col:"#B45309"},
+  {id:"green",  label:"Green",  icon:"⬤", col:"#0F766E"},
 ];
 var MISS_OPTS = [
-  {id:"izquierda",label:"◀ Izq",  col:"#60a5fa"},
-  {id:"derecha",  label:"▶ Der",  col:"#f97316"},
-  {id:"largo",    label:"▲ Largo",col:"#c084fc"},
-  {id:"corto",    label:"▼ Corto",col:"#fb923c"},
+  {id:"izquierda",label:"◀ Izq",  col:"#1D4ED8"},
+  {id:"derecha",  label:"▶ Der",  col:"#C2410C"},
+  {id:"largo",    label:"▲ Largo",col:"#7E22CE"},
+  {id:"corto",    label:"▼ Corto",col:"#92400E"},
 ];
 var APPROACH_ZONES = [
   {label:"<50m",    min:0,   max:50},
@@ -135,80 +135,68 @@ function getSGCat(lie, dist, idx, par) {
   return "approach";
 }
 
-function calcSG(shots, par, holeLength) {
+// Un hoyo cuenta en las estadísticas solo si está terminado (última bola embocada).
+// hole.done: true = embocada · "picked" = bola levantada · false = a medias · undefined = ronda anterior a dic-2026 (se deduce)
+function holeDone(hole) {
+  var n = hole.shots.length;
+  if (!n) return false;
+  if (hole.done === true) return true;
+  if (hole.done === false || hole.done === "picked") return false;
+  var last = hole.shots[n-1];
+  return last.lie==="green" || (last.lie!=="tee" && parseFloat(last.distanceToHole)<=50);
+}
+function shotStart(shots, i, par, holeLength) {
+  var s = shots[i];
+  // En la salida de par 4/5 (también si se repite) manda la longitud del hoyo
+  return (s.lie==="tee" && par>=4 && holeLength) ? holeLength : s.distanceToHole;
+}
+function calcSG(shots, par, holeLength, done) {
   return shots.map(function(s, i) {
-    var startDist = parseFloat(s.distanceToHole);
-    var startLie  = s.lie;
-    // FIX: for first shot on par4/5, use holeLength for tee baseline if available
-    if (i===0 && s.lie==="tee" && par>=4 && holeLength) startDist = holeLength;
-    var se = getExp(startLie==="tee" && i===0 && par>=4 ? "tee" : startLie, startDist);
-    if (se===null) return Object.assign({},s,{sg:null,sgCat:null});
-    var ee;
-    if (i < shots.length-1) {
-      ee = getExp(shots[i+1].lie, shots[i+1].distanceToHole);
-      if (ee === null || isNaN(ee)) ee = 0;
-    } else {
-      ee = 0; // last shot = holed
-    }
-    // Penalty modifier: each penalty stroke costs -1 extra SG
-    // SG = (se - ee) - 1 (shot) - penaltyStrokes
-    var penStrokes = s.penalty || 0;
+    var se = getExp(s.lie, shotStart(shots,i,par,holeLength));
+    var ee = i<shots.length-1 ? getExp(shots[i+1].lie, shotStart(shots,i+1,par,holeLength)) : (done ? 0 : null);
+    if (se===null || ee===null) return Object.assign({},s,{sg:null,sgCat:null});
     return Object.assign({},s,{
-      sg: parseFloat((se - ee - 1 - penStrokes).toFixed(3)),
+      sg: parseFloat((se - ee - 1 - (s.penalty||0)).toFixed(3)),
       sgCat: getSGCat(s.lie, s.distanceToHole, i, par)
     });
   });
 }
+function holeSG(hole) { return calcSG(hole.shots, hole.par, hole.holeLength||null, holeDone(hole)); }
+function strokesOf(shots) { return shots.reduce(function(a,s){return a+1+(s.penalty||0);},0); }
 
 function holeStats(hole) {
-  var shots = hole.shots; var n = shots.length;
-  if (!n) return null;
-  // Add penalty strokes to total count
-  var penaltyStrokes = shots.reduce(function(a,s){return a+(s.penalty||0);},0);
-  n = n + penaltyStrokes;
-  var par = hole.par; var hL = hole.holeLength||null;
+  if (!holeDone(hole)) return null;
+  var shots = hole.shots, par = hole.par, n = strokesOf(shots);
   var firstGreen = shots.findIndex(function(s){return s.lie==="green";});
-  // GIR: count strokes to reach green including penalty strokes
-  var strokesToGreen = firstGreen>=0
-    ? shots.slice(0,firstGreen).reduce(function(a,s){return a+1+(s.penalty||0);},0)
-    : null;
-  var gir = strokesToGreen!==null ? strokesToGreen<=par-2 : false;
-  // FIR: find first non-tee shot after the tee shot(s), check if it landed on calle
-  var firShot = null;
-  if (par>=4 && shots.length>=2) {
-    for (var fi=1; fi<shots.length; fi++) {
-      if (shots[fi].lie!=="tee") { firShot=shots[fi]; break; }
-    }
+  // GIR: golpes hasta pisar green (o hasta embocar desde fuera)
+  var gir = strokesOf(firstGreen>=0 ? shots.slice(0,firstGreen) : shots) <= par-2;
+  // Calle: solo cuenta la primera salida; con penalidad o salida repetida, fallada. Alcanzar green cuenta como calle.
+  var fir = null;
+  if (par>=4 && shots[0].lie==="tee") {
+    var nx = shots[1];
+    fir = !(shots[0].penalty>0) && (!nx || nx.lie==="calle" || nx.lie==="green");
   }
-  var fir = firShot!==null ? firShot.lie==="calle" : null;
   var putts = shots.filter(function(s){return s.lie==="green";}).length;
-  // Sand save: bunker <=30m immediately before green, AND holed with 1 putt (up and down)
-  var bunkerShot = firstGreen>0 ? shots[firstGreen-1] : null;
-  var inBunker = !!(bunkerShot && bunkerShot.lie==="bunker" && parseFloat(bunkerShot.distanceToHole)<=30);
-  var puttsAfterBunker = inBunker ? shots.slice(firstGreen).length : 0;
-  var sandSave = inBunker ? (puttsAfterBunker===1) : null;
-  var sg = calcSG(shots, par, hL);
+  // Sand save: desde el primer bunker a <=30m, embocar en 2 golpes o menos
+  var bIdx = shots.findIndex(function(s){return s.lie==="bunker" && parseFloat(s.distanceToHole)<=30;});
+  var inBunker = bIdx>=0;
+  var sandSave = inBunker ? strokesOf(shots.slice(bIdx))<=2 : null;
+  var sg = holeSG(hole);
   var cats = {offTee:0,approach:0,aroundGreen:0,bunker:0,putting:0};
-  sg.filter(function(s){return s.sg!==null;}).forEach(function(s){
-    if (s.sgCat in cats) cats[s.sgCat]+=s.sg;
+  var valid = sg.filter(function(s){return s.sg!==null;});
+  valid.forEach(function(s){ cats[s.sgCat]+=s.sg; });
+  var sgTotal = valid.reduce(function(a,s){return a+s.sg;},0);
+  var bunkerCount = valid.filter(function(s){return s.sgCat==="bunker";}).length;
+  // Scrambling: sin GIR, con juego corto (<=50m) y par o mejor. Si el último golpe fue de bunker cuenta como sand save.
+  var lastIdx = (firstGreen>=0 ? firstGreen : shots.length)-1;
+  var last = lastIdx>=0 ? shots[lastIdx] : null;
+  var lastIsBunker = !!(last && last.lie==="bunker" && parseFloat(last.distanceToHole)<=30);
+  var hadShortGame = !lastIsBunker && shots.some(function(s,i){
+    return i<=lastIdx && s.lie!=="tee" && s.lie!=="green" && parseFloat(s.distanceToHole)<=50;
   });
-  var sgTotal = sg.filter(function(s){return s.sg!==null;}).reduce(function(a,s){return a+s.sg;},0);
-  var bunkerCount = sg.filter(function(s){return s.sgCat==="bunker"&&s.sg!==null;}).length;
-  // Scrambling: missed GIR but made par or better (only counts shots <=50m from green)
-  var chipIn = firstGreen<0 && n<=par; // holed out without reaching green
-  var missedGIR = !gir && (firstGreen>=0 || chipIn);
-  var scrambled = missedGIR ? (n<=par) : null;
-  // Confirm there was actually a shot <=50m before reaching green (proper scramble situation)
-  // Scrambling excludes bunker-before-green (those are sand saves)
-  var lastBeforeGreen = firstGreen>0 ? shots[firstGreen-1] : null;
-  var lastIsBunker = !!(lastBeforeGreen && lastBeforeGreen.lie==="bunker" && parseFloat(lastBeforeGreen.distanceToHole)<=30);
-  var hadShortGame = !lastIsBunker && (chipIn || shots.some(function(s,i){
-    var limit = firstGreen>=0 ? firstGreen : shots.length;
-    return i<limit && parseFloat(s.distanceToHole)<=50 && s.lie!=="green" && s.lie!=="tee";
-  }));
-  if (missedGIR && !hadShortGame) scrambled = null; // no short game shot = not a scramble opp
-
+  var scrambled = (!gir && hadShortGame) ? n<=par : null;
   return {n:n,par:par,score:n-par,gir:gir,fir:fir,putts:putts,inBunker:inBunker,sandSave:sandSave,scrambled:scrambled,sg:sg,sgTotal:sgTotal,
+    exp0:getExp(shots[0].lie, shotStart(shots,0,par,hole.holeLength||null)),
     offTee:cats.offTee,approach:cats.approach,aroundGreen:cats.aroundGreen,bunker:cats.bunker,putting:cats.putting,bunkerCount:bunkerCount};
 }
 
@@ -229,7 +217,6 @@ function roundStats(round) {
     firCount:hs.filter(function(h){return h.fir;}).length, firTotal:firH.length,
     firPct:firH.length?hs.filter(function(h){return h.fir;}).length/firH.length*100:null,
     totalPutts:hs.reduce(function(a,h){return a+h.putts;},0),
-    avgPutts:hs.reduce(function(a,h){return a+h.putts;},0),
     sandSaves:hs.filter(function(h){return h.sandSave===true;}).length,
     sandTotal:hs.filter(function(h){return h.sandSave!==null;}).length,
     scramblingMade:hs.filter(function(h){return h.scrambled===true;}).length,
@@ -239,47 +226,47 @@ function roundStats(round) {
       : null,
     sgTotal:hs.reduce(function(a,h){return a+h.sgTotal;},0),
     bunkerCount:totalBunkerCount,
+    exp0:hs.reduce(function(a,h){return a+h.exp0;},0),
   },cats);
 }
 
 // ─── STATS AGGREGATION ────────────────────────────────────────────────────────
 function aggregateStats(rounds, hcp) {
   if (!rounds.length) return null;
-  var rs = rounds.map(function(r){return {id:r.id,date:r.date,course:r.course,year:r.year,st:roundStats(r)};}).filter(function(x){return x.st;});
+  var rs = rounds.map(function(r){return {id:r.id,date:r.date,course:r.course,year:r.year,tee:r.tee,st:roundStats(r)};}).filter(function(x){return x.st;});
   if (!rs.length) return null;
   var n = rs.length;
-  function avg(fn){ var v=rs.map(fn).filter(function(x){return x!==null&&!isNaN(x);}); return v.length?v.reduce(function(a,b){return a+b;},0)/v.length:null; }
-  var avgScore=avg(function(r){return r.st.score;});
-  var avgSG=avg(function(r){return r.st.sgTotal;});
-  var avgOT=avg(function(r){return r.st.offTee;});
-  var avgApp=avg(function(r){return r.st.approach;});
-  var avgATG=avg(function(r){return r.st.aroundGreen;});
-  var avgBunker=avg(function(r){return r.st.bunkerCount>0?r.st.bunker:null;});
-  var avgPutt=avg(function(r){return r.st.putting;});
-  var avgGIR=avg(function(r){return r.st.girPct;});
-  var avgFIR=avg(function(r){return r.st.firPct;});
-  var avgPutts=avg(function(r){return r.st.avgPutts;});
+  function sum(k){ return rs.reduce(function(a,r){return a+(r.st[k]||0);},0); }
+  // Medias por 18 hoyos: así las rondas de 9 o con hoyos sin terminar no las distorsionan
+  var holesTotal = sum("holesPlayed");
+  function per18(k){ return sum(k)/holesTotal*18; }
+  var avgScore=per18("score");
+  var avgStrokes=per18("totalStrokes");
+  var avgSG=per18("sgTotal");
+  var avgOT=per18("offTee");
+  var avgApp=per18("approach");
+  var avgATG=per18("aroundGreen");
+  var avgBunker=sum("bunkerCount")>0?per18("bunker"):null;
+  var avgPutt=per18("putting");
+  var avgPutts=per18("totalPutts");
+  var avgGIR=sum("girCount")/holesTotal*100;
+  var avgFIR=sum("firTotal")>0?sum("firCount")/sum("firTotal")*100:null;
+  var complete=rs.filter(function(r){return r.st.holesPlayed===18;});
+  var best=complete.length?complete.reduce(function(b,r){return r.st.score<b.st.score?r:b;}):null;
+  var bestScore=best?best.st.totalStrokes+" ("+fmtScore(best.st.score)+")":"—";
 
-  // HCP-adjusted expected SG (how much below PGA Tour is expected at this hcp)
+  // Referencia de hándicap: SG que daría jugar justo a tu hándicap (par + hcp) en los hoyos que has jugado,
+  // con las mismas tablas que el resto de la app. El reparto por categorías es orientativo.
   var hcpAdj = null;
   if (hcp!==null && hcp!==undefined && !isNaN(hcp)) {
-    // Broadie: scratch ~4.9 strokes/round below PGA Tour baseline total
-    // Scale linearly: hcp 0=4.9, hcp 10=4.9*(1+10*0.18), hcp 18=4.9*(1+18*0.18)
-    var totalDef = 4.9 + hcp*0.38;
-    hcpAdj = {
-      offTee:      -(totalDef*0.378),
-      approach:    -(totalDef*0.296),
-      aroundGreen: -(totalDef*0.187),
-      bunker:      -(totalDef*0.047),
-      putting:     -(totalDef*0.092),
-      total:       -totalDef,
-    };
+    var refTotal = per18("exp0") - per18("totalPar") - hcp;
+    hcpAdj = {offTee:refTotal*0.378, approach:refTotal*0.296, aroundGreen:refTotal*0.187, bunker:refTotal*0.047, putting:refTotal*0.092, total:refTotal};
   }
 
   // Club SG
   var clubMap = {};
   rounds.forEach(function(r){ r.holes.forEach(function(hole){
-    var sg = calcSG(hole.shots, hole.par, hole.holeLength||null);
+    var sg = holeSG(hole);
     sg.forEach(function(s){
       if (!s.club||s.sg===null) return;
       if (!clubMap[s.club]) clubMap[s.club]={sum:0,n:0};
@@ -302,7 +289,7 @@ function aggregateStats(rounds, hcp) {
   var zones = APPROACH_ZONES.map(function(z){
     var sgVals=[], proxVals=[];
     rounds.forEach(function(r){ r.holes.forEach(function(hole){
-      var sg=calcSG(hole.shots,hole.par,hole.holeLength||null);
+      var sg=holeSG(hole);
       sg.forEach(function(s,idx){
         var d=parseFloat(s.distanceToHole);
         // Exclude: layup shots and par5 second shot (idx=1) from proximity
@@ -313,10 +300,8 @@ function aggregateStats(rounds, hcp) {
         var isDriver = (s.club||"").toLowerCase().indexOf("driver")>=0;
         if((s.sgCat==="approach"||s.sgCat==="aroundGreen")&&d>=z.min&&d<z.max&&s.sg!==null&&!isPar5Second&&!isLayup&&!isBunker&&!isDriver){
           sgVals.push(s.sg);
-          // Proximidad = distancia del siguiente golpe (donde quedó la bola)
-          // Skip if next shot is a penalty
-          var next = hole.shots[idx+1];
-          if(next&&!next.layup){ var prox=parseFloat(next.distanceToHole); if(!isNaN(prox)&&prox>=0) proxVals.push(prox); }
+          // Proximidad = dónde quedó la bola; embocada = 0. Sin golpes con penalidad (medirían hasta el drop).
+          if(!(s.penalty>0)){ var next=hole.shots[idx+1], prox=next?parseFloat(next.distanceToHole):0; if(!isNaN(prox)) proxVals.push(prox); }
         }
       });
     });});
@@ -328,29 +313,15 @@ function aggregateStats(rounds, hcp) {
   });
 
 
-  var rsIds={}; rs.forEach(function(r){rsIds[r.id]=true;});
-  var rec=[]; var totalShots=rounds.filter(function(r){return rsIds[r.id];}).reduce(function(a,r){return a+r.holes.reduce(function(b,h){return b+h.shots.length+h.shots.reduce(function(cc,s){return cc+(s.penalty||0);},0);},0);},0);
-
-  // Scrambling aggregate
-  var scramblingRounds = rs.filter(function(r){return r.st.scramblingTotal>0;});
-  var avgScrambling = scramblingRounds.length
-    ? scramblingRounds.reduce(function(a,r){return a+r.st.scramblingPct;},0)/scramblingRounds.length
-    : null;
-  var totalScramblingMade  = rs.reduce(function(a,r){return a+(r.st.scramblingMade||0);},0);
-  var totalScramblingTotal = rs.reduce(function(a,r){return a+(r.st.scramblingTotal||0);},0);
-
-  // Sand saves aggregate
-  var sandRounds = rs.filter(function(r){return r.st.sandTotal>0;});
-  var avgSandSave = sandRounds.length
-    ? rs.reduce(function(a,r){return a+(r.st.sandSaves||0);},0) /
-      rs.reduce(function(a,r){return a+(r.st.sandTotal||0);},0) * 100
-    : null;
-  var totalSandSaves = rs.reduce(function(a,r){return a+(r.st.sandSaves||0);},0);
-  var totalSandTotal = rs.reduce(function(a,r){return a+(r.st.sandTotal||0);},0);
+  // Porcentajes sobre el total de ocasiones, igual que la fracción que se muestra al lado
+  var totalScramblingMade=sum("scramblingMade"), totalScramblingTotal=sum("scramblingTotal");
+  var avgScrambling=totalScramblingTotal?totalScramblingMade/totalScramblingTotal*100:null;
+  var totalSandSaves=sum("sandSaves"), totalSandTotal=sum("sandTotal");
+  var avgSandSave=totalSandTotal?totalSandSaves/totalSandTotal*100:null;
 
   // SG evolution per round (for trend chart in PDF)
   var sgEvolution = rs.slice().reverse().map(function(r){
-    return {date:r.date, course:r.course,
+    return {date:r.date, course:r.course, holes:r.st.holesPlayed,
       sgTotal:parseFloat(r.st.sgTotal.toFixed(3)),
       offTee:parseFloat(r.st.offTee.toFixed(3)),
       approach:parseFloat(r.st.approach.toFixed(3)),
@@ -364,150 +335,152 @@ function aggregateStats(rounds, hcp) {
   return {rs:rs, n:n, avgScore:avgScore, avgSG:avgSG, avgOT:avgOT, avgApp:avgApp, avgATG:avgATG, avgBunker:avgBunker, avgPutt:avgPutt,
     avgGIR:avgGIR, avgFIR:avgFIR, avgPutts:avgPutts,
     topClubs:topClubs, missAll:missAll, missTotal:missTotal, missTend:missTend,
-    zones:zones, hcpAdj:hcpAdj, totalShots:totalShots,
+    zones:zones, hcpAdj:hcpAdj, avgStrokes:avgStrokes, bestScore:bestScore, partial:n-complete.length,
     avgScrambling:avgScrambling, totalScramblingMade:totalScramblingMade, totalScramblingTotal:totalScramblingTotal,
     avgSandSave:avgSandSave, totalSandSaves:totalSandSaves, totalSandTotal:totalSandTotal,
     sgEvolution:sgEvolution};
 }
 
 // ─── VOICE PARSER ─────────────────────────────────────────────────────────────
+var VOICE_NUM = {uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,
+  dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiuno:21,veintiun:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,
+  veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,
+  cien:100,ciento:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600};
+// Convierte la frase en una lista de palabras y números ({num:..}); "ciento veinte" -> 120, "dos metros y medio" -> 2.5
+function voiceTokens(text) {
+  var t = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/(\d),(\d)/g,"$1.$2").replace(/([a-z])(\d)/g,"$1 $2").replace(/(\d)([a-z])/g,"$1 $2")
+    .replace(/bun ker/g,"bunker").replace(/[^a-z0-9.\s]/g," ").replace(/\.(?!\d)/g," ");
+  var w = t.split(/\s+/).filter(Boolean), out = [], i = 0;
+  function isM(x){ return x==="metro"||x==="metros"||x==="m"; }
+  while (i<w.length) {
+    var v = null;
+    if (/^\d+(\.\d+)?$/.test(w[i])) { v = parseFloat(w[i]); i++; }
+    else if (/^un[ao]?$/.test(w[i]) && isM(w[i+1])) { v = 1; i++; }
+    else if (VOICE_NUM[w[i]]!==undefined) {
+      var first = w[i]; v = VOICE_NUM[first]; i++;
+      if (v>=100 && first!=="cien" && VOICE_NUM[w[i]]<100) { first = w[i]; v += VOICE_NUM[first]; i++; }
+      var lastV = VOICE_NUM[first];
+      if (lastV>=30 && lastV<100) {
+        if (w[i]==="y" && VOICE_NUM[w[i+1]]<10) { v += VOICE_NUM[w[i+1]]; i += 2; }
+        else if (VOICE_NUM[w[i]]<10) { v += VOICE_NUM[w[i]]; i++; }
+      }
+    }
+    if (v!==null) {
+      if ((w[i]==="coma"||w[i]==="punto") && (VOICE_NUM[w[i+1]]<10 || /^\d$/.test(w[i+1]||""))) {
+        v += (VOICE_NUM[w[i+1]]!==undefined ? VOICE_NUM[w[i+1]] : parseFloat(w[i+1]))/10; i += 2;
+      }
+      var m = false;
+      if (isM(w[i])) { m = true; i++; }
+      if (w[i]==="y" && /^medi[oa]$/.test(w[i+1]||"")) { v += 0.5; i += 2; }
+      if (isM(w[i])) { m = true; i++; }
+      out.push({num:v, metros:m});
+    } else if (/^medi[oa]$/.test(w[i]) && isM(w[i+1])) { out.push({num:0.5,metros:true}); i += 2; }
+    else if (isM(w[i]) && w[i+1]==="y" && /^medi[oa]$/.test(w[i+2]||"")) { out.push({num:1.5,metros:true}); i += 3; }
+    else { out.push(w[i]); i++; }
+  }
+  return out;
+}
 function parseVoice(text) {
-  var t = text.toLowerCase().trim();
-  // Normalize: remove accents for comparison
-  var tn = t.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  var result = {};
-
-  // ── LIE ─────────────────────────────────────────────────────────────────────
-  var lieMap = {
-    tee:    ["tee","salida","te ","te$"],
-    calle:  ["calle","fairway","feri","en calle"],
-    rough:  ["rough","ruf","hierba","en el rough","en rough"],
-    bunker: ["bunker","bun ker","arena","trampa","en bunker"],
-    green:  ["green","grin","en el green","en green"],
-  };
-  // Check lies in order, using word boundary awareness
-  var lieKeys = ["green","bunker","rough","calle","tee"];
-  for (var li=0; li<lieKeys.length; li++) {
-    var lie = lieKeys[li];
-    var words = lieMap[lie];
-    var found = false;
-    for (var wi=0; wi<words.length; wi++) {
-      if (tn.indexOf(words[wi].normalize("NFD").replace(/[\u0300-\u036f]/g,"")) >= 0) {
-        found = true; break;
+  var tk = voiceTokens(text), result = {};
+  function has(words){ return tk.some(function(x){return typeof x==="string" && words.indexOf(x)>=0;}); }
+  // ── LIE
+  var lieWords = {green:["green","grin"],bunker:["bunker","arena","trampa"],rough:["rough","ruf","raf","hierba"],calle:["calle","fairway","feri"],tee:["tee","te","ti","salida"]};
+  Object.keys(lieWords).some(function(l){ if(has(lieWords[l])){result.lie=l;return true;} return false; });
+  // ── PALO: el número que acompaña a hierro/híbrido/madera no es distancia
+  function clubNum(words, min, max, prefix) {
+    for (var i=0;i<tk.length;i++) {
+      if (words.indexOf(tk[i])<0) continue;
+      var j = i+1; if (tk[j]==="numero"||tk[j]==="del") j++;
+      if (tk[j] && tk[j].num!==undefined && !tk[j].metros && tk[j].num>=min && tk[j].num<=max && tk[j].num%1===0) {
+        result.club = prefix+" "+tk[j].num; tk.splice(j,1);
       }
+      return true;
     }
-    if (found) { result.lie = lie; break; }
+    return false;
   }
-
-  // ── DISTANCE ─────────────────────────────────────────────────────────────────
-  // Match numbers: "trescientos ochenta" or "380" or "3.5" or "medio"
-  var numWords = {
-    "cero":0,"uno":1,"dos":2,"tres":3,"cuatro":4,"cinco":5,"seis":6,"siete":7,
-    "ocho":8,"nueve":9,"diez":10,"once":11,"doce":12,"trece":13,"catorce":14,
-    "quince":15,"dieciseis":16,"diecisiete":17,"dieciocho":18,"diecinueve":19,
-    "veinte":20,"veintiuno":21,"veintidos":22,"veintitres":23,"veinticuatro":24,
-    "veinticinco":25,"veintiseis":26,"veintisiete":27,"veintiocho":28,"veintinueve":29,
-    "treinta":30,"cuarenta":40,"cincuenta":50,"sesenta":60,"setenta":70,
-    "ochenta":80,"noventa":90,"cien":100,"ciento":100,
-    "doscientos":200,"trescientos":300,"cuatrocientos":400,"quinientos":500,
-  };
-  if (tn.indexOf("medio") >= 0 || tn.indexOf("y medio") >= 0) {
-    result.distanceToHole = "0.5";
-  } else {
-    // Try numeric first
-    var dm = t.match(/(\d+[.,]\d+|\d+)/);
-    if (dm) {
-      var num = parseFloat(dm[1].replace(",","."));
-      // Avoid picking up club numbers like "hierro 7" as distance
-      // If number is 1-9 and we also have "hierro" nearby, skip
-      var isClubNum = (num >= 1 && num <= 9) && 
-        (tn.indexOf("hierro") >= 0 || tn.indexOf("madera") >= 0 || tn.indexOf("hibrido") >= 0);
-      if (!isClubNum) {
-        result.distanceToHole = dm[1].replace(",",".");
-      }
-    }
-    // Try word numbers if no digit found
-    if (!result.distanceToHole) {
-      var tnNorm = tn;
-      var dist = 0;
-      // Sort by value descending to avoid "tres" matching before "trescientos"
-      var numKeys = Object.keys(numWords).sort(function(a,b){return numWords[b]-numWords[a];});
-      for (var ni=0; ni<numKeys.length; ni++) {
-        var nk = numKeys[ni];
-        if (tnNorm.indexOf(nk) >= 0) {
-          dist += numWords[nk];
-          tnNorm = tnNorm.replace(nk, "");
-        }
-      }
-      if (dist > 0) result.distanceToHole = String(dist);
+  if (clubNum(["madera","maderas"],3,3,"Madera")) { result.club = "Madera 3"; }
+  else if (clubNum(["hibrido","hibridos"],2,4,"Híbrido") || clubNum(["hierro","hierros"],4,9,"Hierro")) {}
+  else if (has(["pw","pitching","pitch"])) result.club = "PW";
+  else if (has(["driver","drive","draiber","draiver"])) result.club = "Driver";
+  else if (has(["putter","puter","putt","pat","pata"])) result.club = "Putter";
+  else {
+    // 54 / 58: es palo si además hay otra cifra para la distancia, o si se dice "wedge"
+    var nums = tk.filter(function(x){return x.num!==undefined;});
+    for (var k=tk.length-1;k>=0;k--) {
+      if ((tk[k].num===54||tk[k].num===58) && !tk[k].metros && (nums.length>1 || has(["wedge"]))) { result.club = String(tk[k].num); tk.splice(k,1); break; }
     }
   }
-
-  // ── CLUB ─────────────────────────────────────────────────────────────────────
-  // Order matters: check more specific patterns first
-  // Use word boundaries by checking surrounding chars
-  function hasWord(str, word) {
-    var idx = str.indexOf(word);
-    if (idx < 0) return false;
-    var before = idx === 0 ? " " : str[idx-1];
-    var after = idx+word.length >= str.length ? " " : str[idx+word.length];
-    return /[\s,.]/.test(before) || idx===0 || /[\s,.]/.test(after) || idx+word.length===str.length;
-  }
-
-  var clubTests = [
-    // Specific multi-word first
-    ["Madera 3",  function(s){return s.indexOf("madera") >= 0;}],
-    ["Híbrido 2", function(s){return (s.indexOf("hibrido") >= 0 || s.indexOf("hibrido") >= 0) && (s.indexOf("dos") >= 0 || s.indexOf(" 2") >= 0);}],
-    ["Híbrido 3", function(s){return (s.indexOf("hibrido") >= 0) && (s.indexOf("tres") >= 0 || s.indexOf(" 3") >= 0) && s.indexOf("trescientos") < 0;}],
-    ["Híbrido 4", function(s){return (s.indexOf("hibrido") >= 0) && (s.indexOf("cuatro") >= 0 || s.indexOf(" 4") >= 0);}],
-    ["Hierro 4",  function(s){return s.indexOf("hierro") >= 0 && (s.indexOf("cuatro") >= 0 || / 4[ $]/.test(s) || s.indexOf(" 4") >= 0 && s.indexOf("cuatro") < 0 && (s.match(/ 4/) || [''])[0].length > 0);}],
-    ["Hierro 5",  function(s){return s.indexOf("hierro") >= 0 && (s.indexOf("cinco") >= 0 || s.indexOf(" 5") >= 0);}],
-    ["Hierro 6",  function(s){return s.indexOf("hierro") >= 0 && (s.indexOf("seis") >= 0 || s.indexOf(" 6") >= 0);}],
-    ["Hierro 7",  function(s){return s.indexOf("hierro") >= 0 && (s.indexOf("siete") >= 0 || s.indexOf(" 7") >= 0);}],
-    ["Hierro 8",  function(s){return s.indexOf("hierro") >= 0 && (s.indexOf("ocho") >= 0 || s.indexOf(" 8") >= 0);}],
-    ["Hierro 9",  function(s){return s.indexOf("hierro") >= 0 && (s.indexOf("nueve") >= 0 || s.indexOf(" 9") >= 0);}],
-    ["PW",        function(s){return s.indexOf("pitching") >= 0 || s.indexOf("pitch") >= 0 || s === "pw" || s.indexOf(" pw") >= 0 || s.indexOf("pw ") >= 0;}],
-    ["54",        function(s){return s.indexOf("cincuenta y cuatro") >= 0 || s.indexOf("cincuenta cuatro") >= 0 || s.indexOf("54") >= 0 || (s.indexOf("cincuenta") >= 0 && s.indexOf("cuatro") >= 0);}],
-    ["58",        function(s){return s.indexOf("cincuenta y ocho") >= 0 || s.indexOf("cincuenta ocho") >= 0 || s.indexOf("58") >= 0 || (s.indexOf("cincuenta") >= 0 && s.indexOf("ocho") >= 0);}],
-    ["Putter",    function(s){return s.indexOf("putter") >= 0 || s.indexOf("puter") >= 0 || s.indexOf("putt") >= 0 || s.indexOf("pata") >= 0;}],
-    // Driver last — most generic, avoid matching "drive" in irrelevant words
-    ["Driver",    function(s){return s.indexOf("driver") >= 0 || s.indexOf("draiber") >= 0 || /\bdriver\b/.test(s) || s.endsWith("driver") || s.startsWith("driver");}],
-  ];
-
-  for (var ci=0; ci<clubTests.length; ci++) {
-    if (clubTests[ci][1](tn)) {
-      result.club = clubTests[ci][0];
-      break;
-    }
-  }
-
-  // ── MISS ─────────────────────────────────────────────────────────────────────
-  if (t.indexOf("izquierda") >= 0 || tn.indexOf("izquierda") >= 0) result.miss = "izquierda";
-  else if (t.indexOf("derecha") >= 0 || tn.indexOf("derecha") >= 0) result.miss = "derecha";
-  else if (t.indexOf("largo") >= 0) result.miss = "largo";
-  else if (t.indexOf("corto") >= 0) result.miss = "corto";
-
+  // ── DISTANCIA
+  var ds = tk.filter(function(x){return x.num!==undefined && x.num>0 && x.num<=650;});
+  var d = ds.filter(function(x){return x.metros;})[0] || ds[0];
+  if (d) result.distanceToHole = String(d.num);
+  // ── FALLO
+  if (has(["izquierda","izquierdo"])) result.miss = "izquierda";
+  else if (has(["derecha","derecho"])) result.miss = "derecha";
+  else if (has(["largo","larga"])) result.miss = "largo";
+  else if (has(["corto","corta"])) result.miss = "corto";
   return result;
+}
+
+// ─── ALMACÉN ──────────────────────────────────────────────────────────────────
+function localToday(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+function fmtDate(s,month){if(!/^\d{4}-\d{2}-\d{2}$/.test(s||""))return"Sin fecha";return new Date(s+"T12:00:00").toLocaleDateString("es-ES",{day:"numeric",month:month||"short",year:"numeric"});}
+function sortRounds(rs){return rs.slice().sort(function(a,b){var x=a.date||"",y=b.date||"";return x<y?1:x>y?-1:(parseFloat(b.id)||0)-(parseFloat(a.id)||0);});}
+// Comprueba y normaliza una lista de rondas; lanza error si no es válida
+function normalizeRounds(d){
+  if(!Array.isArray(d)) throw new Error("formato");
+  return d.map(function(r){
+    if(!r||!r.id||!Array.isArray(r.holes)) throw new Error("formato");
+    return Object.assign({},r,{id:String(r.id),course:r.course||"—",date:r.date||"",year:parseInt(r.date)||null,holes:r.holes.map(function(x){return Object.assign({},x,{par:x.par||4,shots:Array.isArray(x.shots)?x.shots:[]});})});
+  });
+}
+// Copias internas automáticas (IndexedDB): una por día, se guardan las 5 últimas
+function snapDB(mode,fn){
+  return new Promise(function(ok,ko){
+    if(!window.indexedDB) return ko(new Error("sin IndexedDB"));
+    var q=indexedDB.open("mi-golf",1);
+    q.onupgradeneeded=function(){q.result.createObjectStore("copias");};
+    q.onerror=function(){ko(q.error);};
+    q.onsuccess=function(){
+      var db=q.result,tx=db.transaction("copias",mode),res=fn(tx.objectStore("copias"));
+      tx.oncomplete=function(){db.close();ok(res&&res.result);};
+      tx.onerror=tx.onabort=function(){db.close();ko(tx.error);};
+    };
+  });
+}
+function saveSnapshot(rounds,courses){
+  return snapDB("readwrite",function(s){
+    s.put({rounds:rounds,courses:courses},localToday());
+    var k=s.getAllKeys(); k.onsuccess=function(){k.result.slice(0,-5).forEach(function(x){s.delete(x);});};
+  }).catch(function(){});
+}
+function lastSnapshot(){
+  return snapDB("readonly",function(s){return s.getAllKeys();}).then(function(keys){
+    if(!keys||!keys.length) return null;
+    var k=keys[keys.length-1];
+    return snapDB("readonly",function(s){return s.get(k);}).then(function(v){return {date:k,rounds:normalizeRounds(v.rounds),courses:v.courses||[]};});
+  }).catch(function(){return null;});
 }
 
 // ─── UI HELPERS ───────────────────────────────────────────────────────────────
 var C = {
   card: {background:"#FFFFFF",border:"1px solid #D4C9B4",borderRadius:16,padding:"15px 14px",marginBottom:12},
-  lbl:  {fontSize:10,letterSpacing:"0.26em",color:"#1E3A5F",textTransform:"uppercase",marginBottom:7,display:"block"},
-  sub:  {fontSize:10,color:"#64748B",marginBottom:6,letterSpacing:"0.13em",textTransform:"uppercase",display:"block"},
+  lbl:  {fontSize:11,letterSpacing:"0.26em",color:"#1E3A5F",textTransform:"uppercase",marginBottom:7,display:"block"},
+  sub:  {fontSize:11,color:"#475569",marginBottom:6,letterSpacing:"0.13em",textTransform:"uppercase",display:"block"},
   inp:  {background:"#F5F0E8",border:"1px solid #D4C9B4",borderRadius:8,color:"#1E293B",padding:"10px 12px",fontSize:16,fontFamily:"Georgia,serif",outline:"none",WebkitAppearance:"none"},
 };
-function chip(on,col){col=col||"#1E3A5F";return{padding:"7px 10px",border:on?"2px solid "+col:"1px solid #D4C9B4",borderRadius:8,background:on?"#EBE5D8":"#F5F0E8",color:on?col:"#64748B",fontSize:13,cursor:"pointer",fontFamily:"Georgia,serif",transition:"all 0.15s",touchAction:"manipulation"};}
-function pbtn(on){return{flex:1,padding:"13px 0",border:"none",borderRadius:10,background:on?"linear-gradient(135deg,#1E3A5F,#172D4A)":"#F5F0E8",color:on?"#FFFFFF":"#64748B",fontSize:14,fontWeight:700,cursor:on?"pointer":"default",fontFamily:"Georgia,serif",letterSpacing:"0.04em",touchAction:"manipulation"};}
+function chip(on,col){col=col||"#1E3A5F";return{padding:"7px 10px",border:on?"2px solid "+col:"1px solid #D4C9B4",borderRadius:8,background:on?"#EBE5D8":"#F5F0E8",color:on?col:"#475569",fontSize:13,cursor:"pointer",fontFamily:"Georgia,serif",transition:"all 0.15s",touchAction:"manipulation"};}
+function pbtn(on){return{flex:1,padding:"13px 0",border:"none",borderRadius:10,background:on?"linear-gradient(135deg,#1E3A5F,#172D4A)":"#F5F0E8",color:on?"#FFFFFF":"#475569",fontSize:14,fontWeight:700,cursor:on?"pointer":"default",fontFamily:"Georgia,serif",letterSpacing:"0.04em",touchAction:"manipulation"};}
 function fmt(v,d){d=d!==undefined?d:2;if(v===null||v===undefined||isNaN(v))return"—";var n=parseFloat(parseFloat(v).toFixed(d));return n>0?"+"+n.toFixed(d):n.toFixed(d);}
 function fmtScore(v){if(v===null||v===undefined)return"—";return v>0?"+"+v:v===0?"E":String(v);}
-function sgCol(v){if(v===null||v===undefined||isNaN(v))return"#94A3B8";return v>=0?"#15803D":"#f87171";}
+function sgCol(v){if(v===null||v===undefined||isNaN(v))return"#475569";return v>=0?"#15803D":"#B91C1C";}
 
 function SBar(props){var value=props.value||0,max=props.max||2;
   var p=Math.min(Math.abs(value)/max*50,50),pos=value>=0;
   return h("div",{style:{height:7,background:"#FFFFFF",borderRadius:4,position:"relative",overflow:"hidden",marginTop:4}},
     h("div",{style:{position:"absolute",left:"50%",top:0,width:1,height:"100%",background:"#D4C9B4"}}),
-    h("div",{style:{position:"absolute",height:"100%",borderRadius:4,background:pos?"linear-gradient(90deg,#1E3A5F,#4ade80)":"linear-gradient(90deg,#f87171,#7f1d1d)",left:pos?"50%":(50-p)+"%",width:p+"%"}})
+    h("div",{style:{position:"absolute",height:"100%",borderRadius:4,background:pos?"linear-gradient(90deg,#1E3A5F,#4ade80)":"linear-gradient(90deg,#B91C1C,#7f1d1d)",left:pos?"50%":(50-p)+"%",width:p+"%"}})
   );
 }
 
@@ -515,22 +488,32 @@ function KPI(props){var icon=props.icon,val=props.val,sub=props.sub,label=props.
   return h("div",{style:{background:"#FFFFFF",border:"1px solid #D4C9B4",borderRadius:12,padding:small?"9px 6px":"11px 8px",textAlign:"center"}},
     icon&&h("div",{style:{fontSize:15,marginBottom:2}},icon),
     h("div",{style:{fontSize:small?15:18,fontWeight:700,color:col||"#15803D",lineHeight:1}},val),
-    sub&&h("div",{style:{fontSize:9,color:col||"#15803D",marginTop:1,opacity:0.8}},sub),
-    h("div",{style:{fontSize:9,color:"#64748B",letterSpacing:"0.1em",textTransform:"uppercase",marginTop:3}},label)
+    sub&&h("div",{style:{fontSize:11,color:col||"#15803D",marginTop:1,opacity:0.8}},sub),
+    h("div",{style:{fontSize:11,color:"#475569",letterSpacing:"0.1em",textTransform:"uppercase",marginTop:3}},label)
   );
 }
+
+var TEE_COLORS={"Blancas":"#f0f0f0","Amarillas":"#fbbf24","Azules":"#60a5fa","Rojas":"#f87171","Negras":"#111827"};
+function teeDot(t){return t?h("span",{title:t,style:{width:10,height:10,borderRadius:"50%",background:TEE_COLORS[t]||"#15803D",border:"1px solid #64748B",display:"inline-block",flexShrink:0}}):null;}
+var smallBtn={padding:"8px 10px",border:"1px solid #B8AB92",borderRadius:8,background:"#FFFFFF",color:"#1E3A5F",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"};
+function clubBtn(on){return{height:38,padding:"0 2px",border:on?"2px solid #1E3A5F":"1px solid #D4C9B4",borderRadius:8,background:on?"#1E3A5F":"#F5F0E8",color:on?"#FFFFFF":"#1E293B",fontSize:13,fontWeight:on?700:400,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"};}
+function optBtn(on,col){return{height:36,padding:0,border:on?"2px solid "+col:"1px solid #D4C9B4",borderRadius:8,background:on?col:"#F5F0E8",color:on?"#FFFFFF":col,fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"};}
+function navBtn(on){return{flex:1,padding:"12px 0",border:"1px solid #D4C9B4",borderRadius:10,background:on?"#FFFFFF":"transparent",color:on?"#1E3A5F":"#94A3B8",fontSize:13,fontWeight:600,cursor:on?"pointer":"default",fontFamily:"Georgia,serif",touchAction:"manipulation"};}
+function Sheet(props){return h("div",{style:{position:"fixed",inset:0,background:"rgba(0,0,0,0.8)",zIndex:70,display:"flex",alignItems:"center",justifyContent:"center",padding:20}},h("div",{className:"fi",role:"dialog",style:{width:"100%",maxWidth:380,background:"#FFFFFF",borderRadius:18,padding:"22px 20px",maxHeight:"90dvh",overflowY:"auto"}},h("div",{style:{fontSize:16,fontWeight:700,color:"#1E3A5F",marginBottom:10,textAlign:"center"}},props.title),props.children));}
+function Banner(props){return h("div",{role:"alert",style:{background:props.red?"#FEE2E2":"#FEF3C7",border:"1px solid "+(props.red?"#B91C1C":"#B45309"),borderRadius:12,padding:"11px 13px",marginBottom:12,fontSize:13,lineHeight:1.5,color:"#1E293B"}},props.children);}
 
 // ─── EXPORT HELPERS ───────────────────────────────────────────────────────────
 function exportExcel(stats, filtered, year, filterMode, dateFrom, dateTo) {
   if (!stats) return;
+  if (!window.XLSX) { alert("El módulo de Excel no se ha cargado. Abre la app con conexión e inténtalo de nuevo."); return; }
   var wb = XLSX.utils.book_new();
-  var rows1=[["Fecha","Campo","Barras","Score","Golpes","Par","GIR","GIR%","Calle%","Putts","Scrambling","Sand Saves","SG Total","SG Tee","SG App","SG ATG","SG Bunker","SG Putt"]];
-  stats.rs.forEach(function(r){var s=r.st;rows1.push([r.date,r.course,r.tee||"—",fmtScore(s.score),s.totalStrokes,s.totalPar,s.girCount+"/"+s.holesPlayed,parseFloat(s.girPct.toFixed(1)),s.firPct!==null?parseFloat(s.firPct.toFixed(1)):"—",s.totalPutts,s.scramblingTotal>0?s.scramblingMade+"/"+s.scramblingTotal:"—",s.sandTotal>0?s.sandSaves+"/"+s.sandTotal:"—",parseFloat(s.sgTotal.toFixed(3)),parseFloat(s.offTee.toFixed(3)),parseFloat(s.approach.toFixed(3)),parseFloat(s.aroundGreen.toFixed(3)),s.bunkerCount>0?parseFloat(s.bunker.toFixed(3)):"—",parseFloat(s.putting.toFixed(3))]);});
-  var ws1=XLSX.utils.aoa_to_sheet(rows1); ws1["!cols"]=[{wch:12},{wch:22},{wch:9},{wch:7},{wch:7},{wch:5},{wch:8},{wch:7},{wch:7},{wch:6},{wch:12},{wch:11},{wch:9},{wch:9},{wch:9},{wch:9},{wch:10},{wch:9}];
+  var rows1=[["Fecha","Campo","Barras","Hoyos","Score","Golpes","Par","GIR","GIR%","Calle%","Putts","Scrambling","Sand Saves","SG Total","SG Tee","SG App","SG ATG","SG Bunker","SG Putt"]];
+  stats.rs.forEach(function(r){var s=r.st;rows1.push([r.date,r.course,r.tee||"—",s.holesPlayed,fmtScore(s.score),s.totalStrokes,s.totalPar,s.girCount+"/"+s.holesPlayed,parseFloat(s.girPct.toFixed(1)),s.firPct!==null?parseFloat(s.firPct.toFixed(1)):"—",s.totalPutts,s.scramblingTotal>0?s.scramblingMade+"/"+s.scramblingTotal:"—",s.sandTotal>0?s.sandSaves+"/"+s.sandTotal:"—",parseFloat(s.sgTotal.toFixed(3)),parseFloat(s.offTee.toFixed(3)),parseFloat(s.approach.toFixed(3)),parseFloat(s.aroundGreen.toFixed(3)),s.bunkerCount>0?parseFloat(s.bunker.toFixed(3)):"—",parseFloat(s.putting.toFixed(3))]);});
+  var ws1=XLSX.utils.aoa_to_sheet(rows1); ws1["!cols"]=[{wch:12},{wch:22},{wch:9},{wch:6},{wch:7},{wch:7},{wch:5},{wch:8},{wch:7},{wch:7},{wch:6},{wch:12},{wch:11},{wch:9},{wch:9},{wch:9},{wch:9},{wch:10},{wch:9}];
   XLSX.utils.book_append_sheet(wb,ws1,"Rondas");
   if(stats.topClubs.length){var rows2=[["Palo","Golpes","SG Promedio"]];stats.topClubs.forEach(function(c){rows2.push([c.club,c.n,parseFloat(c.avg.toFixed(3))]);});XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows2),"SG por Palo");}
   if(stats.missTotal>0){var rows3=[["Dirección","Cantidad","Porcentaje"]];["izquierda","derecha","largo","corto"].forEach(function(m){var cnt=stats.missAll[m]||0;if(cnt)rows3.push([m,cnt,Math.round(cnt/stats.missTotal*100)+"%"]);});XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows3),"Fallos");}
-  var rows4=[["Zona","Golpes","SG Prom.","Prox. media (m)","Mejor (m)","Peor (m)","Dispersión (m)"]];
+  var rows4=[["Zona","Golpes","SG Prom.","Prox. media (m)","Mejor (m)","Peor (m)","Rango (m)"]];
   stats.zones.forEach(function(z){rows4.push([z.label,z.n,z.avg!==null?parseFloat(z.avg.toFixed(3)):"—",z.avgProx!==null?parseFloat(z.avgProx.toFixed(1)):"—",z.minProx!==null?parseFloat(z.minProx.toFixed(1)):"—",z.maxProx!==null?parseFloat(z.maxProx.toFixed(1)):"—",(z.minProx!==null&&z.maxProx!==null)?parseFloat((z.maxProx-z.minProx).toFixed(1)):"—"]);});
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows4),"Approach por Zona");
   var rows5=[["Periodo","Scrambling%","Scrambling (n/total)","Sand Saves%","Sand Saves (n/total)"]];
@@ -541,6 +524,7 @@ function exportExcel(stats, filtered, year, filterMode, dateFrom, dateTo) {
 
 function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
   if (!stats) return;
+  if (!window.jspdf) { alert("El módulo de PDF no se ha cargado. Abre la app con conexión e inténtalo de nuevo."); return; }
   allRounds = allRounds || [];
   var jsPDF=window.jspdf.jsPDF;
   var doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
@@ -550,15 +534,15 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
     doc.setFillColor(DARK[0],DARK[1],DARK[2]); doc.rect(0,0,210,18,"F");
     doc.setFillColor(G[0],G[1],G[2]); doc.rect(0,18,210,1,"F");
     doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(LG[0],LG[1],LG[2]);
-    doc.text("Mi Golf — Informe de Estadísticas",14,12);
+    doc.text("Mi Golf — Informe de Estadísticas",14,9);
     doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(134,239,172);
     var period=filterMode==="range"?((dateFrom||"inicio")+" – "+(dateTo||"hoy")):year!=="all"?"Temporada "+year:"Todas las temporadas";
-    doc.text(period+" · "+stats.rs.length+" rondas"+(hcp!==null?" · Hcp "+hcp:""),14,17.5);
+    doc.text(period+" · "+stats.rs.length+" rondas"+(hcp!==null?" · Hcp "+hcp:"")+" · medias por 18 hoyos",14,15);
   }
 
   function sectionTitle(doc, y, title) {
     doc.setFillColor(15,35,18); doc.rect(10,y,190,7,"F");
-    doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(G[0],G[1],G[2]);
+    doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(255,255,255);
     doc.text(title, 14, y+5);
     return y+10;
   }
@@ -601,8 +585,8 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
      sub:stats.totalScramblingTotal>0?stats.totalScramblingMade+"/"+stats.totalScramblingTotal:""},
     {l:"Sand Saves",  v:stats.avgSandSave!==null?stats.avgSandSave.toFixed(1)+"%":"—",
      sub:stats.totalSandTotal>0?stats.totalSandSaves+"/"+stats.totalSandTotal:""},
-    {l:"Mejor score", v:(function(){var best=stats.rs.reduce(function(b,r){return r.st.score<b?r.st.score:b;},999);if(best===999)return "—";var bestR=stats.rs.find(function(r){return r.st&&r.st.score===best;});return bestR&&bestR.st?String(bestR.st.totalStrokes):"—";})()},
-    {l:"Media golpes", v:stats.rs.length>0?(stats.totalShots/stats.rs.length).toFixed(1):"—"},
+    {l:"Mejor score (18 h)", v:stats.bestScore},
+    {l:"Media golpes", v:stats.avgStrokes.toFixed(1)},
   ];
   bx=14;
   kpis2.forEach(function(k){
@@ -648,18 +632,18 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
   if(stats.sgEvolution && stats.sgEvolution.length>=1){
     y = checkPage(doc, y, 12);
     y = sectionTitle(doc, y, "Evolución del SG por Ronda");
-    var evHead=[["Fecha","Campo","Score","SG Total","Tee","Approach","ATG","Bunker","Putting"]];
+    var evHead=[["Fecha","Campo","Hoyos","Score","SG Total","Tee","Approach","ATG","Bunker","Putting"]];
     var evBody=stats.sgEvolution.map(function(r){
-      return [r.date.split("-").reverse().join("/"),
+      return [(r.date?r.date.split("-").reverse().join("/"):"Sin fecha"),
         r.course.length>22?r.course.slice(0,20)+"..":r.course,
-        fmtScore(r.score), fmt(r.sgTotal,2), fmt(r.offTee,2),
+        r.holes, fmtScore(r.score), fmt(r.sgTotal,2), fmt(r.offTee,2),
         fmt(r.approach,2), fmt(r.aroundGreen,2), r.bunker!==null?fmt(r.bunker,2):"—", fmt(r.putting,2)];
     });
     doc.autoTable({head:evHead,body:evBody,startY:y,
       headStyles:{fillColor:G,textColor:255,fontSize:7},
       bodyStyles:{fontSize:7,textColor:[40,40,40]},
       alternateRowStyles:{fillColor:[245,255,248]},
-      columnStyles:{0:{cellWidth:18},1:{cellWidth:44},2:{cellWidth:12},3:{cellWidth:14},4:{cellWidth:13},5:{cellWidth:17},6:{cellWidth:13},7:{cellWidth:13},8:{cellWidth:13}},
+      columnStyles:{0:{cellWidth:18},1:{cellWidth:54},2:{cellWidth:12},3:{cellWidth:12},4:{cellWidth:16},5:{cellWidth:13},6:{cellWidth:17},7:{cellWidth:13},8:{cellWidth:13},9:{cellWidth:14}},
       margin:{left:14,right:14}});
     y=doc.lastAutoTable.finalY+8;
   }
@@ -668,7 +652,7 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
   if(stats.zones.some(function(z){return z.n>0;})){
     y = checkPage(doc, y, 12);
     y = sectionTitle(doc, y, "Approach por Zona de Distancia");
-    var zHead=[["Zona","Golpes","SG Prom.","Prox. media","Mejor","Peor","Dispersión"]];
+    var zHead=[["Zona","Golpes","SG Prom.","Prox. media","Mejor","Peor","Rango"]];
     var zBody=stats.zones.map(function(z){
       return [z.label, z.n,
         z.avg!==null?fmt(z.avg,3):"—",
@@ -723,7 +707,7 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
   y = sectionTitle(doc, y, "Historial Completo de Rondas");
   var rHead=[["Fecha","Campo","Barras","Score","GIR","Calle%","Putts","Scramb.","Sand","SG"]];
   var rBody=stats.rs.map(function(r){var s=r.st;
-    return [r.date.split("-").reverse().join("/"),
+    return [(r.date?r.date.split("-").reverse().join("/"):"Sin fecha"),
       r.course.length>18?r.course.slice(0,16)+"..":r.course,
       r.tee||"—",
       fmtScore(s.score),
@@ -738,44 +722,31 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
     headStyles:{fillColor:G,textColor:255,fontSize:7},
     bodyStyles:{fontSize:7,textColor:[40,40,40]},
     alternateRowStyles:{fillColor:[245,255,248]},
-    columnStyles:{0:{cellWidth:16},1:{cellWidth:30},2:{cellWidth:12}},
+    columnStyles:{0:{cellWidth:16},1:{cellWidth:30},2:{cellWidth:18}},
     margin:{left:14,right:14}});
 
-  // ── Footer all pages ─────────────────────────────────────────────────────────
-  // ── PÁGINA: MEDIAS POR HOYO — REAL GUADALHORCE ─────────────────────────────
-  var TARGET_TEES   = ["Amarillas","Blancas"];
-  var holeAvgData = {};
-  TARGET_TEES.forEach(function(tee) {
-    var teeRounds = allRounds.filter(function(r){
-      return r.tee===tee && r.course && r.course.toLowerCase().indexOf("guadalhorce")>=0;
-    });
-    if (!teeRounds.length) { holeAvgData[tee]=null; return; }
-    var holeTotals=Array(18).fill(0), holeCounts=Array(18).fill(0), holePars=Array(18).fill(4);
-    teeRounds.forEach(function(r){
-      r.holes.forEach(function(hole,i){
-        var pen=hole.shots.reduce(function(a,s){return a+(s.penalty||0);},0);
-        var n=hole.shots.length+pen;
-        if(n>0){holeTotals[i]+=n;holeCounts[i]++;if(hole.par)holePars[i]=hole.par;}
-      });
-    });
-    holeAvgData[tee]={
-      avgs:holeTotals.map(function(t,i){return holeCounts[i]>0?t/holeCounts[i]:null;}),
-      pars:holePars, n:teeRounds.length
-    };
+  // ── MEDIAS POR HOYO: rondas del periodo, por campo y barras, solo hoyos terminados ──
+  var groups={};
+  allRounds.forEach(function(r){
+    var k=r.course+"|"+(r.tee||""), g=groups[k]=groups[k]||{course:r.course,tee:r.tee,n:0,tot:Array(18).fill(0),cnt:Array(18).fill(0),pars:Array(18).fill(4)}, any=false;
+    r.holes.forEach(function(x,i){ if(i<18&&holeDone(x)){g.tot[i]+=strokesOf(x.shots);g.cnt[i]++;g.pars[i]=x.par;any=true;} });
+    if(any) g.n++;
   });
-  var hasHoleData=TARGET_TEES.some(function(tee){return holeAvgData[tee]!==null;});
+  var holeGroups=Object.keys(groups).map(function(k){return groups[k];}).filter(function(g){return g.n>0;}).sort(function(a,b){return b.n-a.n;}).slice(0,8);
+  holeGroups.forEach(function(g){g.avgs=g.tot.map(function(x,i){return g.cnt[i]?x/g.cnt[i]:null;});});
+  var hasHoleData=holeGroups.length>0;
   if (hasHoleData) {
     doc.addPage();
     addPageHeader(doc, doc.internal.getNumberOfPages());
     var hy=24;
     hy=sectionTitle(doc,hy,"Media de Golpes por Hoyo");
-    TARGET_TEES.forEach(function(tee){
-      var data=holeAvgData[tee];
-      if(!data) return;
+    holeGroups.forEach(function(data){
+      var tee=data.tee;
+      hy=checkPage(doc,hy,70);
       var teeColor=tee==="Amarillas"?[160,110,0]:tee==="Blancas"?[90,90,90]:[30,100,200];
       doc.setFont("helvetica","bold"); doc.setFontSize(8);
       doc.setTextColor(teeColor[0],teeColor[1],teeColor[2]);
-      doc.text("Tee "+tee+" · "+data.n+" ronda"+(data.n>1?"s":""), 14, hy+4);
+      doc.text(data.course+(tee?" · "+tee:"")+" · "+data.n+" ronda"+(data.n>1?"s":""), 14, hy+4);
       hy+=8;
       var colW=10, rowH=7, startX=14;
       [0,9].forEach(function(offset){
@@ -838,7 +809,7 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
         hy+=rowH+3;
       });
       var totalAvg=data.avgs.reduce(function(a,v){return a+(v||0);},0);
-      var totalPar=data.pars.reduce(function(a,v){return a+v;},0);
+      var totalPar=data.pars.reduce(function(a,v,i){return a+(data.avgs[i]!==null?v:0);},0);
       var totalDiff=totalAvg-totalPar;
       doc.setFillColor(G[0],G[1],G[2]);
       doc.roundedRect(startX,hy,100,7,1,1,"F");
@@ -849,33 +820,26 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
     });
   }
 
-    var pages=doc.internal.getNumberOfPages();
-  for(var i=1;i<=pages;i++){
-    doc.setPage(i);
-    doc.setFillColor(DARK[0],DARK[1],DARK[2]); doc.rect(0,287,210,10,"F");
-    doc.setFont("helvetica","normal"); doc.setFontSize(7);
-    doc.setTextColor(LG[0],LG[1],LG[2]);
-    doc.text("Mi Golf App · "+new Date().toLocaleDateString("es-ES",{day:"2-digit",month:"long",year:"numeric"}),14,293);
-    doc.text("Pág. "+i+" / "+pages,196,293,{align:"right"});
-  }
   // ── PÁGINA: GRÁFICOS DE EVOLUCIÓN SG ────────────────────────────────────────
-  if (stats.sgEvolution && stats.sgEvolution.length >= 1) {
+  // Valores por 18 hoyos; solo rondas con fecha y al menos 9 hoyos terminados
+  var CK=["offTee","approach","aroundGreen","bunker","putting"];
+  var ev=stats.sgEvolution.filter(function(r){return r.date&&r.holes>=9;}).map(function(r){
+    var o={date:r.date}; CK.forEach(function(k){o[k]=r[k]===null?null:r[k]/r.holes*18;}); return o;
+  });
+  if (ev.length) {
     doc.addPage();
     addPageHeader(doc, doc.internal.getNumberOfPages());
     var gy = 24;
-    gy = sectionTitle(doc, gy, "Evolución del SG por Categoría");
+    gy = sectionTitle(doc, gy, "Evolución del SG por Categoría (por 18 hoyos)");
 
-    var MESES = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
-    var ev = stats.sgEvolution; // oldest first
-
-    // Fixed Y scale: -5 to +2
-    var Y_MIN = -5.0, Y_MAX = 2.0, Y_RANGE = Y_MAX - Y_MIN;
-    var Y_TICKS = [-5,-4,-3,-2,-1,0,1,2];
-
-    // Determine X axis range from filter
-    // ── SG EVOLUTION CHARTS — full year, one point per round ─────────────────
-    // Determine year for X axis
+    var vals=[]; ev.forEach(function(r){CK.forEach(function(k){if(r[k]!==null)vals.push(r[k]);});});
+    var Y_MIN=Math.min(-1,Math.floor(Math.min.apply(null,vals))), Y_MAX=Math.max(1,Math.ceil(Math.max.apply(null,vals))), Y_RANGE=Y_MAX-Y_MIN;
+    var yStep=Y_RANGE>16?4:Y_RANGE>8?2:1, Y_TICKS=[];
+    for(var yt=Math.ceil(Y_MIN/yStep)*yStep;yt<=Y_MAX;yt+=yStep) Y_TICKS.push(yt);
+    // Eje X: del primer mes al último, con los años en su sitio
     var MONTH_LABELS = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+    function monthIdx(s){return parseInt(s.slice(0,4))*12+parseInt(s.slice(5,7))-1;}
+    var mAll=ev.map(function(r){return monthIdx(r.date);}), M0=Math.min.apply(null,mAll), MN=Math.max.apply(null,mAll)-M0+1;
 
     var chartCats = [
       {key:"offTee",      label:"Off the Tee",     color:[22,101,52]},
@@ -896,7 +860,7 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
         doc.addPage();
         addPageHeader(doc, doc.internal.getNumberOfPages());
         gy = 24;
-        gy = sectionTitle(doc, gy, "Evolución del SG por Categoría");
+        gy = sectionTitle(doc, gy, "Evolución del SG por Categoría (por 18 hoyos)");
       }
 
       var chartW = 180, chartH = 100;
@@ -927,9 +891,7 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
         return py + ph - ((v - Y_MIN) / Y_RANGE) * ph;
       }
       function dateToX(dateStr) {
-        var mo = parseInt(dateStr.slice(5,7)) - 1;
-        var d  = parseInt(dateStr.slice(8,10));
-        return px + ((mo * 30.44 + d) / 365) * pw;
+        return px + (monthIdx(dateStr)-M0+(parseInt(dateStr.slice(8,10))-1)/31)/MN*pw;
       }
 
       // Y axis
@@ -959,17 +921,12 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
       // X axis: 12 months
       doc.setFont("helvetica","normal"); doc.setFontSize(5);
       doc.setTextColor(70,100,80);
-      MONTH_LABELS.forEach(function(lbl, mi) {
-        var mx = px + ((mi + 0.5) / 12) * pw;
-        doc.setDrawColor(80,100,85); doc.setLineWidth(0.3);
-        doc.line(mx, py+ph, mx, py+ph+2);
-        doc.text(lbl, mx, py+ph+5.5, {align:"center"});
-        if (mi > 0) {
-          var gridX = px + (mi / 12) * pw;
-          doc.setDrawColor(210,235,215); doc.setLineWidth(0.1);
-          doc.line(gridX, py, gridX, py+ph);
-        }
-      });
+      var mStep=Math.ceil(MN/12);
+      for(var mi=0;mi<MN;mi+=mStep){
+        var mx=px+mi/MN*pw, ab=M0+mi;
+        doc.setDrawColor(210,235,215); doc.setLineWidth(0.1); if(mi>0) doc.line(mx,py,mx,py+ph);
+        doc.text(MONTH_LABELS[ab%12]+" "+String(Math.floor(ab/12)).slice(2),mx+0.5,py+ph+4);
+      }
 
       // Plot points only (no lines)
       var points = ev.map(function(r) {
@@ -993,6 +950,16 @@ function exportPDF(stats, hcp, year, filterMode, dateFrom, dateTo, allRounds) {
     });
   }
 
+  // ── Pie en todas las páginas
+  var pages=doc.internal.getNumberOfPages();
+  for(var i=1;i<=pages;i++){
+    doc.setPage(i);
+    doc.setFillColor(DARK[0],DARK[1],DARK[2]); doc.rect(0,287,210,10,"F");
+    doc.setFont("helvetica","normal"); doc.setFontSize(7);
+    doc.setTextColor(LG[0],LG[1],LG[2]);
+    doc.text("Mi Golf App · "+new Date().toLocaleDateString("es-ES",{day:"2-digit",month:"long",year:"numeric"}),14,293);
+    doc.text("Pág. "+i+" / "+pages,196,293,{align:"right"});
+  }
   doc.save("mi-golf-informe.pdf");
 }
 
@@ -1009,7 +976,7 @@ var ErrorBoundary = (function() {
   };
   ErrorBoundary.prototype.render = function() {
     if (this.state.hasError) {
-      return h('div', {style:{padding:20,color:'#f87171',fontFamily:'Georgia,serif',background:'#F5F0E8',minHeight:'100vh'}},
+      return h('div', {style:{padding:20,color:'#B91C1C',fontFamily:'Georgia,serif',background:'#F5F0E8',minHeight:'100vh'}},
         h('h2', null, 'Error en la app'),
         h('p', {style:{fontSize:12}}, this.state.error ? this.state.error.message : 'Error desconocido'),
         h('button', {
@@ -1036,7 +1003,7 @@ function App() {
   var [editIdx,  setEditIdx]  = useState(null);
   var [showModal,setShowModal]= useState(false);
   var [course,   setCourse]   = useState("");
-  var [rDate,    setRDate]    = useState(new Date().toISOString().slice(0,10));
+  var [rDate,    setRDate]    = useState(localToday());
   var [year,     setYear]     = useState("all");
   var [dateFrom, setDateFrom] = useState("");
   var [dateTo,   setDateTo]   = useState("");
@@ -1053,146 +1020,209 @@ function App() {
   var [editCourse, setEditCourse] = useState(null); // course being edited
   var [editTeeIdx, setEditTeeIdx] = useState(0);    // active tee tab in editor
 
+  var [insertIdx,setInsertIdx]= useState(null);
+  var [moreClubs,setMoreClubs]= useState(false);
+  var [undo,     setUndo]     = useState(null);
+  var [saveError,setSaveError]= useState(false);
+  var [corrupt,  setCorrupt]  = useState(null);
+  var [dirty,    setDirty]    = useState(false);
+  var [restore,  setRestore]  = useState(null);
+  var [editRound,setEditRound]= useState(null);
+  var [editorFrom,setEditorFrom]=useState("home");
+  var [offline,  setOffline]  = useState(null);
+  var [showAll,  setShowAll]  = useState(false);
+
+  var corruptRef = useRef(false);
+  var snapTimer = useRef(null);
   var roundsRef = useRef([]);
   var coursesRef = useRef([]);
 
   // Storage
   useEffect(function(){
-    try{
-      var s=localStorage.getItem(STORAGE_KEY); if(s){var d=JSON.parse(s);setRounds(d);roundsRef.current=d;}
-      var h=localStorage.getItem("golf-hcp"); if(h!==null) setHcp(parseFloat(h)||null);
-      var cs=localStorage.getItem("golf-courses"); if(cs){var cd=JSON.parse(cs);setCourses(cd);coursesRef.current=cd;}
-      var nav=localStorage.getItem("golf-nav");
-      if(nav){
-        var nd=JSON.parse(nav);
-        // Only restore if the round still exists
-        var rounds2=roundsRef.current;
-        if(nd.activeId && rounds2.find(function(r){return r.id===nd.activeId;})){
-          setActiveId(nd.activeId);
-          setHoleIdx(nd.holeIdx||0);
-          setView("round");
-        }
+    function read(key){try{return localStorage.getItem(key);}catch(e){return null;}}
+    var s=read(STORAGE_KEY);
+    if(s){
+      try{ var d=sortRounds(normalizeRounds(JSON.parse(s))); setRounds(d); roundsRef.current=d; }
+      catch(e){
+        // No se pisa nada: lo dañado se aparta y se avisa
+        corruptRef.current=true;
+        try{ localStorage.removeItem(STORAGE_KEY); localStorage.setItem("golf-v6-danado-"+Date.now(),s); }catch(e2){}
+        lastSnapshot().then(function(sn){ setCorrupt({raw:s,snap:sn}); });
       }
+    }
+    try{ var hv=parseFloat(read("golf-hcp")); if(!isNaN(hv)) setHcp(hv); }catch(e){}
+    try{ var cs=read("golf-courses"); if(cs){var cd=JSON.parse(cs);if(Array.isArray(cd)){setCourses(cd);coursesRef.current=cd;}} }catch(e){}
+    try{
+      var nd=JSON.parse(read("golf-nav")||"null");
+      if(nd&&nd.activeId&&roundsRef.current.find(function(r){return r.id===nd.activeId;})){ setActiveId(nd.activeId); setHoleIdx(nd.holeIdx||0); setView("round"); }
     }catch(e){}
+    setDirty(read("golf-dirty")==="1"||(roundsRef.current.length>0&&!read("golf-last-backup")));
+    try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+    if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){
+      navigator.serviceWorker.register("sw.js").then(function(){return navigator.serviceWorker.ready;}).then(function(){setOffline(true);}).catch(function(){setOffline(false);});
+    } else setOffline(false);
     setLoaded(true);
   },[]);
-  function save(r){setRounds(r);roundsRef.current=r;try{localStorage.setItem(STORAGE_KEY,JSON.stringify(r));}catch(e){}}
+  useEffect(function(){ if(!undo) return; var t=setTimeout(function(){setUndo(null);},7000); return function(){clearTimeout(t);}; },[undo]);
+  function store(key,val){ try{localStorage.setItem(key,val);setSaveError(false);return true;}catch(e){setSaveError(true);return false;} }
+  function markDirty(v){ setDirty(v); try{ if(v) localStorage.setItem("golf-dirty","1"); else { localStorage.removeItem("golf-dirty"); localStorage.setItem("golf-last-backup",localToday()); } }catch(e){} }
+  // label: si se indica, muestra «Deshacer» durante 7 segundos
+  function save(r,label){
+    var prev=roundsRef.current; r=sortRounds(r);
+    setRounds(r);roundsRef.current=r;store(STORAGE_KEY,JSON.stringify(r));markDirty(true);
+    setUndo(label?{label:label,rounds:prev,activeId:activeId,holeIdx:holeIdx}:null);
+    if(!corruptRef.current){ clearTimeout(snapTimer.current); snapTimer.current=setTimeout(function(){saveSnapshot(roundsRef.current,coursesRef.current);},1500); }
+  }
+  function doUndo(){ var u=undo; save(u.rounds); setActiveId(u.activeId); setHoleIdx(u.holeIdx); resetForm(u.rounds,u.activeId,u.holeIdx); if(view==="round"&&u.activeId) saveNavState(u.activeId,u.holeIdx); }
   function saveNavState(id, idx){try{localStorage.setItem("golf-nav",JSON.stringify({activeId:id,holeIdx:idx,view:"round"}));}catch(e){}}
   function clearNavState(){try{localStorage.removeItem("golf-nav");}catch(e){}}
-  function saveHcp(v){
-    setHcp(v);
-    try{
-      if(v===null||v===undefined||v==="") localStorage.removeItem("golf-hcp");
-      else localStorage.setItem("golf-hcp",String(v));
-    }catch(e){}
-  }
-  function saveCourses(cs){setCourses(cs);coursesRef.current=cs;try{localStorage.setItem("golf-courses",JSON.stringify(cs));}catch(e){}}
+  function saveHcp(v){ setHcp(v); if(v===null) {try{localStorage.removeItem("golf-hcp");}catch(e){}} else store("golf-hcp",String(v)); }
+  function saveCourses(cs){setCourses(cs);coursesRef.current=cs;store("golf-courses",JSON.stringify(cs));markDirty(true);}
   function deleteCourse(name){saveCourses(coursesRef.current.filter(function(c){return c.name!==name;}));}
-
 
   var activeRound = rounds.find(function(r){return r.id===activeId;});
   var hole = activeRound ? activeRound.holes[holeIdx] : null;
   var shots = hole ? hole.shots : [];
 
-  function updateHole(idx, fn){ save(roundsRef.current.map(function(r){if(r.id!==activeId)return r;var h=r.holes.slice();h[idx]=fn(h[idx]);return Object.assign({},r,{holes:h});})); }
+  function openNewRound(){ setRDate(localToday()); setShowModal(true); }
+  function openCourseEditor(c,from){ setEditTeeIdx(0); setEditCourse(Object.assign(JSON.parse(JSON.stringify(c)),{_orig:c.name})); setEditorFrom(from); setShowCourseEditor(true); setShowModal(false); }
+  function newCourse(name){ return {name:name,tees:["Amarillas","Blancas"].map(function(col){return {color:col,holes:Array.from({length:18},function(_,i){return {hole:i+1,par:4,dist:null};})};})}; }
+  function closeCourseEditor(){ setEditTeeIdx(0); setShowCourseEditor(false); if(editorFrom==="modal") setShowModal(true); }
+  function saveCourseEditor(){
+    var c=JSON.parse(JSON.stringify(editCourse)), orig=c._orig; delete c._orig; c.name=c.name.trim();
+    if(!c.name) return;
+    var clash=c.name!==orig&&coursesRef.current.some(function(x){return x.name===c.name;});
+    if(clash&&!window.confirm("Ya hay un campo llamado «"+c.name+"». ¿Reemplazarlo?")) return;
+    var existed=orig&&coursesRef.current.some(function(x){return x.name===orig;});
+    saveCourses(coursesRef.current.filter(function(x){return x.name!==c.name&&x.name!==orig;}).concat(c));
+    if(existed&&c.name!==orig){
+      var nR=roundsRef.current.filter(function(r){return r.course===orig;}).length;
+      if(nR&&window.confirm("¿Cambiar también el nombre en las "+nR+" rondas jugadas en «"+orig+"»?"))
+        save(roundsRef.current.map(function(r){return r.course===orig?Object.assign({},r,{course:c.name}):r;}));
+    }
+    if(editorFrom==="modal"){ setSelCourse(c); setSelTee(c.tees[editTeeIdx].color); setCourse(""); }
+    closeCourseEditor();
+  }
+
+  function updateHole(idx, fn, label){ save(roundsRef.current.map(function(r){if(r.id!==activeId)return r;var hs=r.holes.slice();hs[idx]=fn(hs[idx]);return Object.assign({},r,{holes:hs});}),label); }
+  function resetForm(rs,id,i){
+    var round=(rs||roundsRef.current).find(function(r){return r.id===id;}), hh=round?round.holes[i]:null;
+    var first=!!(hh&&hh.shots.length===0);
+    setEditIdx(null); setInsertIdx(null); setMoreClubs(false);
+    setForm({lie:first?"tee":"",distanceToHole:first&&hh.holeLength?String(hh.holeLength):"",club:"",miss:"",penalty:0,layup:false});
+  }
   function addRound(){
     var name = selCourse ? selCourse.name : course.trim();
-    if(!name) return;
+    if(!name||!rDate) return;
     var teeData = selCourse && selTee ? selCourse.tees.find(function(t){return t.color===selTee;}) : null;
     var id=Date.now()+"";
     var holes=Array.from({length:18},function(_,i){
       var hd=teeData&&teeData.holes[i];
-      return {hole:i+1,par:hd?hd.par:4,holeLength:hd?hd.dist:null,shots:[]};
+      return {hole:i+1,par:hd?hd.par:4,holeLength:hd?hd.dist:null,shots:[],done:false};
     });
-    var nr={id:id,course:name,date:rDate,year:parseInt(rDate.slice(0,4)),tee:selTee||null,holes:holes};
-    save([nr].concat(roundsRef.current));
-    setActiveId(id);setHoleIdx(0);setEditIdx(null);
-    // Pre-fill first hole if par4/5 with known length
-    var h0=holes[0];
-    var autoD0=(h0&&h0.holeLength)?String(h0.holeLength):"";
-    setForm({lie:"tee",distanceToHole:autoD0,club:"",miss:""});
+    save([{id:id,course:name,date:rDate,year:parseInt(rDate.slice(0,4)),tee:selTee||null,holes:holes}].concat(roundsRef.current));
     setShowModal(false);setCourse("");setSelCourse(null);setSelTee(null);
-    saveNavState(id, 0);
-    setView("round");
+    openRound(id);
   }
-  function deleteRound(id){save(roundsRef.current.filter(function(r){return r.id!==id;}));}
+  function openRound(id){ setActiveId(id);setHoleIdx(0);resetForm(null,id,0);saveNavState(id,0);setView("round"); }
+  function deleteRound(id){ save(roundsRef.current.filter(function(r){return r.id!==id;}),"Ronda borrada"); if(id===activeId){setActiveId(null);clearNavState();} }
+  function saveRoundInfo(){
+    var e=editRound; if(!e.date||!e.course.trim()) return;
+    save(roundsRef.current.map(function(r){return r.id===e.id?Object.assign({},r,{course:e.course.trim(),date:e.date,year:parseInt(e.date),tee:e.tee||null}):r;}));
+    setEditRound(null);
+  }
 
   function exportBackup(){
-    var data={
-      version:"golf-v6",
-      exportDate:new Date().toISOString(),
-      rounds:roundsRef.current,
-      courses:coursesRef.current,
-      hcp:hcp,
-    };
-    var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"});
-    var a=document.createElement("a");
-    var url=URL.createObjectURL(blob);
-    a.href=url;
-    a.download="mi-golf-backup-"+new Date().toISOString().slice(0,10)+".json";
-    a.click();
+    var data={version:"golf-v6",exportDate:new Date().toISOString(),rounds:roundsRef.current,courses:coursesRef.current,hcp:hcp};
+    var name="mi-golf-backup-"+localToday()+".json", json=JSON.stringify(data,null,2);
+    // En el móvil abre el menú de compartir (OneDrive, Archivos, correo...); si no se puede, descarga
+    if(/iPhone|iPad|Android|Macintosh.*Mobile/.test(navigator.userAgent)&&navigator.canShare){
+      try{
+        var f=new File([json],name,{type:"application/json"});
+        if(navigator.canShare({files:[f]})){
+          navigator.share({files:[f],title:name}).then(function(){markDirty(false);}).catch(function(e){ if(!e||e.name!=="AbortError"){downloadText(name,json);markDirty(false);} });
+          return;
+        }
+      }catch(e){}
+    }
+    downloadText(name,json); markDirty(false);
+  }
+  function downloadText(name,text){
+    var url=URL.createObjectURL(new Blob([text],{type:"application/json;charset=utf-8"}));
+    var a=document.createElement("a"); a.href=url; a.download=name; a.click();
     setTimeout(function(){URL.revokeObjectURL(url);},1000);
   }
-
   function importBackup(file){
     if(!file) return;
     var reader=new FileReader();
     reader.onload=function(e){
       try{
         var data=JSON.parse(e.target.result);
-        if(!data.rounds||!Array.isArray(data.rounds)){
-          alert("Archivo no válido. Debe ser una copia de seguridad de Mi Golf.");
-          return;
-        }
-        if(!window.confirm("Esto reemplazará todos tus datos actuales con los de la copia. ¿Continuar?")){return;}
-        save(data.rounds);
-        if(data.courses&&Array.isArray(data.courses)) saveCourses(data.courses);
-        if(data.hcp!==undefined&&data.hcp!==null) saveHcp(data.hcp);
-        alert("Copia restaurada correctamente. "+data.rounds.length+" rondas importadas.");
-      }catch(err){
-        alert("Error al leer el archivo. Comprueba que es una copia de seguridad válida.");
-      }
+        setRestore({rounds:normalizeRounds(data.rounds),courses:Array.isArray(data.courses)?data.courses:[],hcp:typeof data.hcp==="number"?data.hcp:null});
+      }catch(err){ alert("No se puede leer el archivo. Debe ser una copia de seguridad de Mi Golf."); }
     };
     reader.readAsText(file);
   }
-  function goHole(i){
-    setHoleIdx(i);
-    setEditIdx(null);
-    // Pre-fill distance for first shot on par4/5 if holeLength known
-    var round = roundsRef.current.find(function(r){return r.id===activeId;});
-    var hh = round ? round.holes[i] : null;
-    var firstShot = !!(hh && hh.shots.length===0);
-    var autoD = (firstShot && hh.holeLength) ? String(hh.holeLength) : "";
-    setForm({lie:firstShot?"tee":"",distanceToHole:autoD,club:"",miss:""});
-    saveNavState(activeId, i);
+  function mergeIn(d){
+    var ids={}; roundsRef.current.forEach(function(r){ids[r.id]=true;});
+    var names={}; coursesRef.current.forEach(function(c){names[c.name]=true;});
+    var nuevas=d.rounds.filter(function(r){return !ids[r.id];});
+    var nc=d.courses.filter(function(c){return !names[c.name];});
+    if(nc.length) saveCourses(coursesRef.current.concat(nc));
+    save(roundsRef.current.concat(nuevas));
+    return nuevas.length;
   }
-  function setPar(p){
-    updateHole(holeIdx,function(h){return Object.assign({},h,{par:p});});
-    // If no shots yet, update form distance accordingly
-    var round=roundsRef.current.find(function(r){return r.id===activeId;});
-    var hh=round?round.holes[holeIdx]:null;
-    if(hh&&hh.shots.length===0){
-      var autoD=hh.holeLength?String(hh.holeLength):"";
-      setForm(function(f){return Object.assign({},f,{lie:"tee",distanceToHole:autoD});});
+  function applyRestore(mode){
+    var d=restore;
+    if(mode==="merge"){ var n=mergeIn(d); alert("Copia fusionada: "+n+" ronda"+(n!==1?"s":"")+" añadida"+(n!==1?"s":"")+"."); }
+    else {
+      if(!window.confirm("Se borrarán las "+roundsRef.current.length+" rondas de este dispositivo y quedarán las "+d.rounds.length+" de la copia. ¿Continuar?")) return;
+      if(d.courses.length) saveCourses(d.courses);
+      if(d.hcp!==null) saveHcp(d.hcp);
+      save(d.rounds); setActiveId(null); clearNavState();
     }
+    setRestore(null);
   }
-  function setHoleLength(v){updateHole(holeIdx,function(h){return Object.assign({},h,{holeLength:v?parseFloat(v):null});});}
-  function addShot(){
-    if(!form.lie||!form.distanceToHole)return;
-    var club = form.club || (form.lie==="green"?"Putter":"");
-    if(!club)return;
-    var s={id:Date.now()+"",lie:form.lie,distanceToHole:form.distanceToHole,club:club,
-           miss:form.miss||"",penalty:form.penalty||0,layup:form.layup||false};
-    updateHole(holeIdx,function(h){
-      var ns=editIdx!==null?h.shots.map(function(x,i){return i===editIdx?s:x;}):h.shots.concat(s);
-      return Object.assign({},h,{shots:ns});
-    });
-    setForm({lie:"",distanceToHole:"",club:"",miss:"",penalty:0,layup:false});
-    setEditIdx(null);
+  function resolveCorrupt(recover){ corruptRef.current=false; if(recover) mergeIn(corrupt.snap); setCorrupt(null); }
+
+  function goHole(i){ setHoleIdx(i); resetForm(null,activeId,i); saveNavState(activeId,i); }
+  function setPar(p){ updateHole(holeIdx,function(x){return Object.assign({},x,{par:p});}); }
+  function setHoleLength(v){
+    var n=parseFloat(v)||null;
+    updateHole(holeIdx,function(x){return Object.assign({},x,{holeLength:n});});
+    if(shots.length===0) setForm(function(f){return Object.assign({},f,{lie:"tee",distanceToHole:n?String(n):""});});
   }
-  function startEdit(i){var s=shots[i];setForm({lie:s.lie,distanceToHole:s.distanceToHole,club:s.club,miss:s.miss||"",penalty:s.penalty||0,layup:s.layup||false});setEditIdx(i);}
-  function cancelEdit(){setForm({lie:"",distanceToHole:"",club:"",miss:"",penalty:0,layup:false});setEditIdx(null);}
-  function removeShot(i){updateHole(holeIdx,function(h){return Object.assign({},h,{shots:h.shots.filter(function(_,j){return j!==i;})});});}
+  function setDone(v,label){ updateHole(holeIdx,function(x){return Object.assign({},x,{done:v});},label); if(v&&holeIdx<17) goHole(holeIdx+1); }
+  var formClub = form.club || (form.lie==="green"?"Putter":"");
+  var formOK = !!(form.lie && parseFloat(form.distanceToHole)>0 && formClub);
+  function addShot(holed){
+    if(!formOK)return;
+    var s={id:Date.now()+"",lie:form.lie,distanceToHole:String(form.distanceToHole),club:formClub,miss:form.miss||"",penalty:form.penalty||0,layup:form.layup||false};
+    var nuevo=editIdx===null&&insertIdx===null;
+    updateHole(holeIdx,function(x){
+      var ns=x.shots.slice();
+      if(editIdx!==null) ns[editIdx]=s; else if(insertIdx!==null) ns.splice(insertIdx,0,s); else ns.push(s);
+      return Object.assign({},x,{shots:ns},nuevo?{done:holed===true}:{});
+    }, holed===true?"Hoyo "+(holeIdx+1)+" terminado":nuevo?"Golpe añadido":editIdx!==null?"Golpe cambiado":"Golpe insertado");
+    if(holed===true&&holeIdx<17) goHole(holeIdx+1); else cancelEdit();
+  }
+  function startEdit(i){var s=shots[i];setForm({lie:s.lie,distanceToHole:s.distanceToHole,club:s.club,miss:s.miss||"",penalty:s.penalty||0,layup:s.layup||false});setEditIdx(i);setInsertIdx(null);setUndo(null);}
+  function startInsert(i){setForm({lie:"",distanceToHole:"",club:"",miss:"",penalty:0,layup:false});setEditIdx(null);setInsertIdx(i);}
+  function cancelEdit(){setForm({lie:"",distanceToHole:"",club:"",miss:"",penalty:0,layup:false});setEditIdx(null);setInsertIdx(null);setMoreClubs(false);}
+  function removeShot(i){
+    updateHole(holeIdx,function(x){
+      var wasLast=i===x.shots.length-1, ns=x.shots.filter(function(_,j){return j!==i;});
+      return Object.assign({},x,{shots:ns},wasLast?{done:false}:{});
+    },"Golpe "+(i+1)+" borrado");
+    resetForm(null,activeId,holeIdx);
+  }
+  // Palos ordenados por lo que más se usa desde cada lie
+  var clubOrder = useMemo(function(){
+    var cnt={};
+    rounds.forEach(function(r){r.holes.forEach(function(x){x.shots.forEach(function(s){ if(s.lie===form.lie) cnt[s.club]=(cnt[s.club]||0)+1; });});});
+    var base=form.lie==="green"?["Putter"].concat(CLUBS.slice(0,-1)):CLUBS;
+    return base.slice().sort(function(a,b){return (cnt[b]||0)-(cnt[a]||0)||base.indexOf(a)-base.indexOf(b);});
+  },[rounds,form.lie]);
 
   // Voice
   function startVoice(){
@@ -1204,16 +1234,16 @@ function App() {
       var texts=Array.from(e.results[0]).map(function(a){return a.transcript;});
       var text=texts[0]; setVText(text);
       var parsed=parseVoice(text);
-      if(Object.keys(parsed).length>0){setForm(function(f){return Object.assign({},f,parsed);});setVState("ok");}
+      if(Object.keys(parsed).length>0){setForm(function(f){return Object.assign({},f,parsed);});setMoreClubs(false);setVState("ok");}
       else{setVState("error");}
       setTimeout(function(){setVState("idle");setVText("");},2200);
     };
     r.onerror=function(){setVState("error");setTimeout(function(){setVState("idle");setVText("");},2000);};
     r.start();
   }
-  var vCol=vState==="listening"?"#15803D":vState==="ok"?"#86efac":vState==="error"?"#f87171":"#94A3B8";
-  var vBg=vState==="listening"?"#EBE5D8":vState==="ok"?"#EBE5D8":vState==="error"?"#1a0a0a":"#F5F0E8";
-  var vBdr=vState==="listening"?"#15803D":vState==="ok"?"#86efac":vState==="error"?"#f87171":"#D4C9B4";
+  var vCol=vState==="listening"?"#15803D":vState==="ok"?"#15803D":vState==="error"?"#B91C1C":"#475569";
+  var vBg=vState==="listening"?"#EBE5D8":vState==="ok"?"#EBE5D8":vState==="error"?"#FEE2E2":"#F5F0E8";
+  var vBdr=vState==="listening"?"#15803D":vState==="ok"?"#15803D":vState==="error"?"#B91C1C":"#D4C9B4";
   var vIcon=vState==="listening"?"🔴":vState==="ok"?"✓":vState==="error"?"✕":"🎙";
   var vLabel=vState==="listening"?"Escuchando...":vState==="ok"?"¡Listo!":vState==="error"?"Error":"Voz";
   var vAnim=vState==="listening"?"pulse 1s infinite":"none";
@@ -1221,12 +1251,12 @@ function App() {
   // SG for current hole shots
   var swSG = useMemo(function(){
     if(!hole||!hole.shots.length) return [];
-    return calcSG(hole.shots, hole.par, hole.holeLength||null);
+    return holeSG(hole);
   },[hole]);
 
   // Stats years list
   var years = useMemo(function(){
-    return Array.from(new Set(rounds.map(function(r){return r.year;}))).sort(function(a,b){return b-a;});
+    return Array.from(new Set(rounds.map(function(r){return r.year;}).filter(Boolean))).sort(function(a,b){return b-a;});
   },[rounds]);
 
   // Filtered rounds
@@ -1244,7 +1274,7 @@ function App() {
   // Aggregate stats
   var stats = useMemo(function(){return aggregateStats(filtered, hcp);},[filtered,hcp]);
 
-  if(!loaded) return h("div",{style:{textAlign:"center",padding:60,color:"#64748B",fontSize:14}},"Cargando...");
+  if(!loaded) return h("div",{style:{textAlign:"center",padding:60,color:"#475569",fontSize:14}},"Cargando...");
 
   return h("div",{style:{maxWidth:480,margin:"0 auto",minHeight:"100dvh",display:"flex",flexDirection:"column"}},
 
@@ -1252,7 +1282,7 @@ function App() {
     h("div",{style:{padding:"14px 16px 10px",background:"linear-gradient(180deg,#1E3A5F 0%,#172D4A 100%)",borderBottom:"1px solid #D4C9B4",flexShrink:0}},
       h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between"}},
         h("div",null,
-          h("div",{style:{fontSize:10,letterSpacing:"0.4em",color:"#93C5FD",textTransform:"uppercase",marginBottom:3}},"⛳ Mi Golf"),
+          h("div",{style:{fontSize:11,letterSpacing:"0.4em",color:"#93C5FD",textTransform:"uppercase",marginBottom:3}},"⛳ Mi Golf"),
           h("div",{style:{fontSize:20,fontWeight:700,color:"#FFFFFF",lineHeight:1}},"Shot Tracker")
         ),
         h("div",{style:{display:"flex",alignItems:"center",gap:8}},
@@ -1265,6 +1295,39 @@ function App() {
 
     // ── SCROLLABLE CONTENT
     h("div",{style:{flex:1,overflowY:"auto",padding:"12px 14px 80px"}},
+
+      // ── AVISOS
+      saveError&&h(Banner,{red:true},h("b",null,"No se ha podido guardar en el móvil. "),"No cierres la app: exporta la copia ahora. ",h("button",{onClick:exportBackup,style:smallBtn},"Exportar copia")),
+      corrupt&&h(Banner,{red:true},h("b",null,"Las rondas guardadas están dañadas. "),
+        "No se ha borrado nada: lo dañado queda apartado. ",
+        corrupt.snap?"Hay una copia interna del "+fmtDate(corrupt.snap.date)+" con "+corrupt.snap.rounds.length+" rondas.":"No hay copia interna; puedes restaurar una copia exportada.",
+        h("div",{style:{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}},
+          corrupt.snap&&h("button",{onClick:function(){resolveCorrupt(true);},style:smallBtn},"Recuperar copia"),
+          h("button",{onClick:function(){downloadText("mi-golf-danado-"+localToday()+".txt",corrupt.raw);},style:smallBtn},"Descargar lo dañado"),
+          h("button",{onClick:function(){if(window.confirm("¿Seguir sin recuperar las rondas?"))resolveCorrupt(false);},style:smallBtn},"Seguir sin recuperar"))),
+      undo&&h("div",{role:"status",style:{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:"calc("+(view==="round"&&activeRound?128:70)+"px + env(safe-area-inset-bottom))",width:"calc(100% - 24px)",maxWidth:456,background:"#1E293B",color:"#FFFFFF",borderRadius:10,padding:"6px 6px 6px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:13,zIndex:45}},
+        h("span",null,undo.label),h("button",{onClick:doUndo,style:{padding:"9px 14px",border:"none",borderRadius:8,background:"#FFFFFF",color:"#1E3A5F",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif"}},"Deshacer")),
+
+      // ── RESTAURAR COPIA
+      restore&&h(Sheet,{title:"Restaurar copia"},
+        h("p",{style:{fontSize:13,lineHeight:1.5}},"La copia tiene "+restore.rounds.length+" rondas; aquí hay "+rounds.length+"."),
+        h("button",{onClick:function(){applyRestore("merge");},style:Object.assign({},pbtn(true),{width:"100%",marginBottom:4})},"Añadir las que falten"),
+        h("p",{style:{fontSize:12,color:"#475569",margin:"0 0 12px"}},"Si una ronda está en los dos sitios, se queda la de este dispositivo."),
+        h("button",{onClick:function(){applyRestore("replace");},style:Object.assign({},smallBtn,{width:"100%",color:"#B91C1C",marginBottom:8,padding:"12px 0"})},"Reemplazar todo"),
+        h("button",{onClick:function(){setRestore(null);},style:Object.assign({},smallBtn,{width:"100%",padding:"12px 0"})},"Cancelar")),
+
+      // ── DATOS DE LA RONDA
+      editRound&&h(Sheet,{title:"Datos de la ronda"},
+        h("span",{style:C.sub},"Campo"),
+        h("input",{type:"text",value:editRound.course,onChange:function(e){setEditRound(Object.assign({},editRound,{course:e.target.value}));},style:Object.assign({},C.inp,{width:"100%",marginBottom:12})}),
+        h("span",{style:C.sub},"Fecha"),
+        h("input",{type:"date",value:editRound.date,onChange:function(e){setEditRound(Object.assign({},editRound,{date:e.target.value}));},style:Object.assign({},C.inp,{width:"100%",marginBottom:12})}),
+        h("span",{style:C.sub},"Barras"),
+        h("div",{style:{display:"flex",flexWrap:"wrap",gap:5,marginBottom:8}},Object.keys(TEE_COLORS).map(function(t){return h("button",{key:t,onClick:function(){setEditRound(Object.assign({},editRound,{tee:editRound.tee===t?"":t}));},style:chip(editRound.tee===t)},t);})),
+        h("p",{style:{fontSize:12,color:"#475569"}},"Los pares y las longitudes de los hoyos no cambian."),
+        h("div",{style:{display:"flex",gap:8}},
+          h("button",{onClick:saveRoundInfo,disabled:!editRound.date||!editRound.course.trim(),style:pbtn(!!(editRound.date&&editRound.course.trim()))},"Guardar"),
+          h("button",{onClick:function(){setEditRound(null);},style:Object.assign({},pbtn(false),{cursor:"pointer",border:"1px solid #D4C9B4"})},"Cancelar"))),
 
       // ── MODAL: new round
       showModal&&h("div",{style:{position:"fixed",inset:0,background:"rgba(0,0,0,0.8)",zIndex:50,display:"flex",alignItems:"flex-end",justifyContent:"center",overflowY:"auto"}},
@@ -1281,7 +1344,7 @@ function App() {
                   style:Object.assign({},chip(on),{fontSize:12,padding:"6px 11px"})},crs.name);
               }),
               h("button",{onClick:function(){setSelCourse(null);setCourse("");},
-                style:Object.assign({},chip(!selCourse),{fontSize:11,padding:"5px 9px",color:!selCourse?"#15803D":"#64748B"})},
+                style:Object.assign({},chip(!selCourse),{fontSize:11,padding:"5px 9px",color:!selCourse?"#15803D":"#475569"})},
                 "+ Nuevo")
             ),
             // Tee selector for chosen course
@@ -1289,11 +1352,11 @@ function App() {
               h("span",{style:C.sub},"Barras"),
               h("div",{style:{display:"flex",gap:6,flexWrap:"wrap"}},
                 selCourse.tees.map(function(t){
-                  var teeColors={"Blancas":"#f0f0f0","Amarillas":"#fbbf24","Azules":"#60a5fa","Rojas":"#f87171"};
+                  var teeColors=TEE_COLORS;
                   var col=teeColors[t.color]||"#15803D";
                   var on=selTee===t.color;
                   return h("button",{key:t.color,onClick:function(){setSelTee(t.color);},
-                    style:Object.assign({},chip(on,col),{display:"flex",alignItems:"center",gap:5})},
+                    style:Object.assign({},chip(on),{display:"flex",alignItems:"center",gap:5})},
                     h("span",{style:{width:10,height:10,borderRadius:"50%",background:col,display:"inline-block",flexShrink:0}}),
                     t.color
                   );
@@ -1318,25 +1381,17 @@ function App() {
           // ── Save new course checkbox
           !selCourse&&course.trim()&&h("div",{style:{marginBottom:14,padding:"10px 12px",background:"#F5F0E8",borderRadius:9,border:"1px solid #FFFFFF"}},
             h("div",{style:{fontSize:11,color:"#15803D",fontWeight:700,marginBottom:6}},"💾 ¿Guardar tarjeta de este campo?"),
-            h("div",{style:{fontSize:10,color:"#64748B",marginBottom:10,lineHeight:1.5}},"Guarda pares y distancias una vez y se cargan automáticamente en futuras rondas."),
-            h("button",{onClick:function(){
-              // Create new course template and open editor
-              setEditCourse({name:course.trim(),tees:[
-                {color:"Amarillas",holes:Array.from({length:18},function(_,i){return{hole:i+1,par:4,dist:null};})},
-                {color:"Blancas",  holes:Array.from({length:18},function(_,i){return{hole:i+1,par:4,dist:null};})},
-              ]});
-              setShowCourseEditor(true);
-              setShowModal(false);
-            },style:Object.assign({},pbtn(true),{fontSize:12,padding:"10px 0"})},"Añadir tarjeta del campo →")
+            h("div",{style:{fontSize:11,color:"#475569",marginBottom:10,lineHeight:1.5}},"Guarda pares y distancias una vez y se cargan automáticamente en futuras rondas."),
+            h("button",{onClick:function(){openCourseEditor(newCourse(course.trim()),"modal");},style:Object.assign({},pbtn(true),{fontSize:13,padding:"10px 0",width:"100%"})},"Añadir tarjeta del campo →")
           ),
 
           h("div",{style:{display:"flex",gap:9}},
             h("button",{onClick:addRound,
-              disabled:!(selCourse?selTee:course.trim()),
-              style:Object.assign({},pbtn(!!(selCourse?selTee:course.trim())),{flex:2})},
+              disabled:!rDate||!(selCourse?selTee:course.trim()),
+              style:Object.assign({},pbtn(!!rDate&&!!(selCourse?selTee:course.trim())),{flex:2})},
               "⛳ Empezar ronda"),
             h("button",{onClick:function(){setShowModal(false);setSelCourse(null);setSelTee(null);},
-              style:{flex:1,padding:"13px 0",border:"1px solid #D4C9B4",borderRadius:10,background:"transparent",color:"#64748B",fontSize:13,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},
+              style:{flex:1,padding:"13px 0",border:"1px solid #D4C9B4",borderRadius:10,background:"transparent",color:"#475569",fontSize:13,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},
               "Cancelar")
           )
         )
@@ -1347,8 +1402,8 @@ function App() {
         h("div",{className:"fi",style:{maxWidth:480,margin:"0 auto",background:"#FFFFFF",minHeight:"100dvh",padding:"20px 16px 40px"}},
           h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}},
             h("div",{style:{fontSize:13,fontWeight:700,color:"#15803D",letterSpacing:"0.1em",textTransform:"uppercase"}},"Tarjeta de campo"),
-            h("button",{onClick:function(){setEditTeeIdx(0);setShowCourseEditor(false);setShowModal(true);},
-              style:{padding:"7px 13px",border:"1px solid #D4C9B4",borderRadius:8,background:"transparent",color:"#64748B",fontSize:12,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},
+            h("button",{onClick:closeCourseEditor,
+              style:{padding:"7px 13px",border:"1px solid #D4C9B4",borderRadius:8,background:"transparent",color:"#475569",fontSize:12,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},
               "← Volver")
           ),
           h("div",{style:{marginBottom:14}},
@@ -1362,16 +1417,26 @@ function App() {
           // Tee tabs in editor
           h("div",{style:{display:"flex",gap:4,marginBottom:16,background:"#F5F0E8",borderRadius:9,padding:3,border:"1px solid #FFFFFF"}},
             editCourse.tees.map(function(t,ti){
-              var teeColors={"Blancas":"#f0f0f0","Amarillas":"#fbbf24","Azules":"#60a5fa","Rojas":"#f87171"};
+              var teeColors=TEE_COLORS;
               var col=teeColors[t.color]||"#15803D";
               var isActive=editTeeIdx===ti;
               return h("button",{key:t.color,onClick:function(){setEditTeeIdx(ti);},
                 style:{flex:1,padding:"8px 4px",border:"none",borderRadius:7,fontFamily:"Georgia,serif",cursor:"pointer",
-                  background:isActive?"#1E3A5F":"transparent",color:isActive?col:"#94A3B8",
+                  background:isActive?"#1E3A5F":"transparent",color:isActive?"#FFFFFF":"#475569",
                   fontWeight:isActive?700:400,fontSize:11,touchAction:"manipulation",display:"flex",alignItems:"center",justifyContent:"center",gap:4}},
                 h("span",{style:{width:9,height:9,borderRadius:"50%",background:col,display:"inline-block"}}),
                 t.color
               );
+            })
+          ),
+
+          h("div",{style:{display:"flex",flexWrap:"wrap",gap:6,marginBottom:14}},
+            Object.keys(TEE_COLORS).filter(function(c){return !editCourse.tees.some(function(t){return t.color===c;});}).map(function(c){
+              return h("button",{key:c,onClick:function(){
+                var nc=JSON.parse(JSON.stringify(editCourse));
+                nc.tees.push({color:c,holes:nc.tees[0].holes.map(function(x){return {hole:x.hole,par:x.par,dist:null};})});
+                setEditCourse(nc); setEditTeeIdx(nc.tees.length-1);
+              },style:smallBtn},"+ "+c);
             })
           ),
 
@@ -1383,9 +1448,9 @@ function App() {
             return h("div",null,
               // Header
               h("div",{style:{display:"grid",gridTemplateColumns:"32px 1fr 1fr",gap:4,marginBottom:6,padding:"0 4px"}},
-                h("span",{style:{fontSize:9,color:"#64748B",textAlign:"center",textTransform:"uppercase",letterSpacing:"0.1em"}},"H"),
-                h("span",{style:{fontSize:9,color:"#64748B",textAlign:"center",textTransform:"uppercase",letterSpacing:"0.1em"}},"Par"),
-                h("span",{style:{fontSize:9,color:"#64748B",textAlign:"center",textTransform:"uppercase",letterSpacing:"0.1em"}},"Metros")
+                h("span",{style:{fontSize:11,color:"#475569",textAlign:"center",textTransform:"uppercase",letterSpacing:"0.1em"}},"H"),
+                h("span",{style:{fontSize:11,color:"#475569",textAlign:"center",textTransform:"uppercase",letterSpacing:"0.1em"}},"Par"),
+                h("span",{style:{fontSize:11,color:"#475569",textAlign:"center",textTransform:"uppercase",letterSpacing:"0.1em"}},"Metros")
               ),
               tee.holes.map(function(hole,hi){
                 return h("div",{key:hi,style:{display:"grid",gridTemplateColumns:"32px 1fr 1fr",gap:4,marginBottom:5,alignItems:"center"}},
@@ -1399,7 +1464,7 @@ function App() {
                         setEditCourse(nc);
                       },style:{flex:1,padding:"8px 0",border:hole.par===p?"2px solid #4ade80":"1px solid #D4C9B4",
                         borderRadius:6,background:hole.par===p?"#1E3A5F":"#EBE5D8",
-                        color:hole.par===p?"#bbf7d0":"#94A3B8",fontSize:12,fontWeight:hole.par===p?700:400,
+                        color:hole.par===p?"#bbf7d0":"#475569",fontSize:12,fontWeight:hole.par===p?700:400,
                         cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},p);
                     })
                   ),
@@ -1416,7 +1481,7 @@ function App() {
               }),
               // Summary
               h("div",{style:{display:"flex",justifyContent:"space-between",padding:"10px 12px",marginTop:8,background:"#F5F0E8",borderRadius:9,border:"1px solid #FFFFFF"}},
-                h("span",{style:{fontSize:11,color:"#64748B"}},"Par total"),
+                h("span",{style:{fontSize:11,color:"#475569"}},"Par total"),
                 h("span",{style:{fontSize:13,fontWeight:700,color:"#15803D"}},
                   tee.holes.reduce(function(a,h){return a+h.par;},0)
                 )
@@ -1426,19 +1491,10 @@ function App() {
 
           // Save button
           h("div",{style:{marginTop:20,display:"flex",gap:9}},
-            h("button",{onClick:function(){
-              if(!editCourse.name.trim()) return;
-              var existing=coursesRef.current.filter(function(c){return c.name!==editCourse.name;});
-              saveCourses(existing.concat(editCourse));
-              setSelCourse(editCourse);
-              setSelTee(editCourse.tees[editTeeIdx].color);
-              setEditTeeIdx(0);
-              setShowCourseEditor(false);
-              setShowModal(true);
-            },disabled:!editCourse.name.trim(),style:Object.assign({},pbtn(!!editCourse.name.trim()),{flex:2})},"✓ Guardar campo"),
-            h("button",{onClick:function(){setEditTeeIdx(0);setShowCourseEditor(false);setShowModal(true);},
+            h("button",{onClick:saveCourseEditor,disabled:!editCourse.name.trim(),style:Object.assign({},pbtn(!!editCourse.name.trim()),{flex:2})},"✓ Guardar campo"),
+            h("button",{onClick:closeCourseEditor,
               style:{flex:1,padding:"13px 0",border:"1px solid #D4C9B4",borderRadius:10,background:"transparent",
-                color:"#64748B",fontSize:13,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},
+                color:"#475569",fontSize:13,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},
               "Cancelar")
           )
         )
@@ -1448,33 +1504,27 @@ function App() {
       showHcp&&h("div",{style:{position:"fixed",inset:0,background:"rgba(0,0,0,0.8)",zIndex:50,display:"flex",alignItems:"center",justifyContent:"center",padding:20}},
         h("div",{className:"fi",style:{width:"100%",maxWidth:380,background:"#FFFFFF",borderRadius:18,border:"1px solid #D4C9B4",padding:"24px 20px"}},
           h("div",{style:{fontSize:14,fontWeight:700,color:"#1E3A5F",marginBottom:8,textAlign:"center"}},"Tu Handicap"),
-          h("div",{style:{fontSize:11,color:"#64748B",textAlign:"center",marginBottom:18,lineHeight:1.5}},"Ajusta el SG esperado a tu nivel real.\nDeja en blanco para comparar con el PGA Tour."),
-          h("input",{type:"number",inputMode:"decimal",min:"0",max:"54",step:"0.1",placeholder:"ej. 8.4",defaultValue:hcp||"",id:"hcp-input",style:Object.assign({},C.inp,{width:"100%",fontSize:22,textAlign:"center",marginBottom:20})}),
+          h("div",{style:{fontSize:11,color:"#475569",textAlign:"center",marginBottom:18,lineHeight:1.5}},"Ajusta el SG esperado a tu nivel real.\nDeja en blanco para comparar con el PGA Tour."),
+          h("input",{type:"number",inputMode:"decimal",min:"-10",max:"54",step:"0.1",placeholder:"ej. 8.4",defaultValue:hcp!==null?hcp:"",id:"hcp-input",style:Object.assign({},C.inp,{width:"100%",fontSize:22,textAlign:"center",marginBottom:20})}),
           h("div",{style:{display:"flex",gap:9}},
-            h("button",{onClick:function(){var v=parseFloat(document.getElementById("hcp-input").value);saveHcp(isNaN(v)?null:Math.min(54,Math.max(0,v)));setShowHcp(false);},style:Object.assign({},pbtn(true),{flex:2})},"Guardar"),
-            h("button",{onClick:function(){saveHcp(null);setShowHcp(false);},style:{flex:1,padding:"13px 0",border:"1px solid #3d1010",borderRadius:10,background:"transparent",color:"#ef4444",fontSize:13,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"Quitar")
+            h("button",{onClick:function(){var v=parseFloat(document.getElementById("hcp-input").value);saveHcp(isNaN(v)?null:Math.min(54,Math.max(-10,v)));setShowHcp(false);},style:Object.assign({},pbtn(true),{flex:2})},"Guardar"),
+            h("button",{onClick:function(){saveHcp(null);setShowHcp(false);},style:{flex:1,padding:"13px 0",border:"1px solid #3d1010",borderRadius:10,background:"transparent",color:"#B91C1C",fontSize:13,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"Quitar")
           )
         )
       ),
 
       // ══ HOME VIEW
       view==="home"&&h("div",null,
+        dirty&&rounds.length>0&&!saveError&&h(Banner,null,h("b",null,"Tienes cambios sin copia de seguridad. "),"Tus rondas solo están en este móvil. ",h("button",{onClick:exportBackup,style:Object.assign({},smallBtn,{marginTop:6})},"💾 Guardar copia")),
         // Quick action
-        h("button",{onClick:function(){setShowModal(true);},style:{width:"100%",padding:"16px 0",border:"none",borderRadius:14,background:"linear-gradient(135deg,#1E3A5F,#172D4A)",color:"#FFFFFF",fontSize:16,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",letterSpacing:"0.04em",marginBottom:16,touchAction:"manipulation",boxShadow:"0 4px 20px rgba(30,58,95,0.4)"}},
+        h("button",{onClick:openNewRound,style:{width:"100%",padding:"16px 0",border:"none",borderRadius:14,background:"linear-gradient(135deg,#1E3A5F,#172D4A)",color:"#FFFFFF",fontSize:16,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",letterSpacing:"0.04em",marginBottom:16,touchAction:"manipulation",boxShadow:"0 4px 20px rgba(30,58,95,0.4)"}},
           "⛳ Nueva ronda"
         ),
         // Saved courses management
         courses.length>0&&h("div",{style:{marginBottom:16}},
           h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}},
             h("span",{style:C.lbl},"Mis campos"),
-            h("button",{onClick:function(){
-              setEditTeeIdx(0);
-              setEditCourse({name:"",tees:[
-                {color:"Amarillas",holes:Array.from({length:18},function(_,i){return{hole:i+1,par:4,dist:null};})},
-                {color:"Blancas",  holes:Array.from({length:18},function(_,i){return{hole:i+1,par:4,dist:null};})},
-              ]});
-              setShowCourseEditor(true);
-            },style:{padding:"5px 10px",border:"1px solid #D4C9B4",borderRadius:7,background:"transparent",color:"#15803D",fontSize:11,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"+ Añadir campo")
+            h("button",{onClick:function(){openCourseEditor(newCourse(""),"home");},style:{padding:"5px 10px",border:"1px solid #D4C9B4",borderRadius:7,background:"transparent",color:"#15803D",fontSize:11,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"+ Añadir campo")
           ),
           courses.map(function(crs){
             return h("div",{key:crs.name,style:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"9px 12px",marginBottom:5,background:"#FFFFFF",borderRadius:10,border:"1px solid #FFFFFF"}},
@@ -1482,8 +1532,8 @@ function App() {
                 h("div",{style:{fontSize:13,fontWeight:600,color:"#1E3A5F"}},crs.name),
                 h("div",{style:{display:"flex",gap:6,marginTop:4}},
                   crs.tees.map(function(t){
-                    var teeColors={"Blancas":"#f0f0f0","Amarillas":"#fbbf24","Azules":"#60a5fa","Rojas":"#f87171"};
-                    return h("span",{key:t.color,style:{display:"flex",alignItems:"center",gap:3,fontSize:9,color:"#64748B"}},
+                    var teeColors=TEE_COLORS;
+                    return h("span",{key:t.color,style:{display:"flex",alignItems:"center",gap:3,fontSize:11,color:"#475569"}},
                       h("span",{style:{width:7,height:7,borderRadius:"50%",background:teeColors[t.color]||"#15803D",display:"inline-block"}}),
                       t.color
                     );
@@ -1491,11 +1541,7 @@ function App() {
                 )
               ),
               h("div",{style:{display:"flex",gap:6}},
-                h("button",{onClick:function(){
-                  setEditTeeIdx(0);
-                  setEditCourse(JSON.parse(JSON.stringify(crs)));
-                  setShowCourseEditor(true);
-                },style:{padding:"6px 10px",border:"1px solid #D4C9B4",borderRadius:7,background:"transparent",color:"#15803D",fontSize:11,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"✏️"),
+                h("button",{"aria-label":"Editar "+crs.name,onClick:function(){openCourseEditor(crs,"home");},style:{padding:"6px 10px",border:"1px solid #D4C9B4",borderRadius:7,background:"transparent",color:"#15803D",fontSize:11,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"✏️"),
                 h("button",{onClick:function(){if(window.confirm("¿Eliminar "+crs.name+"?"))deleteCourse(crs.name);},
                   style:{padding:"6px 10px",border:"none",borderRadius:7,background:"transparent",color:"#2d1010",fontSize:13,cursor:"pointer",touchAction:"manipulation"}},"🗑")
               )
@@ -1510,217 +1556,170 @@ function App() {
             h("button",{onClick:exportBackup,style:{flex:1,padding:"11px 0",border:"1px solid #1a5c28",borderRadius:10,background:"#EBE5D8",color:"#1E3A5F",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},
               "💾 Exportar backup"
             ),
-            h("label",{style:{flex:1,padding:"11px 0",border:"1px solid #D4C9B4",borderRadius:10,background:"#F5F0E8",color:"#64748B",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation",textAlign:"center",display:"block"}},
+            h("label",{style:{flex:1,padding:"11px 0",border:"1px solid #D4C9B4",borderRadius:10,background:"#F5F0E8",color:"#475569",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation",textAlign:"center",display:"block"}},
               "📂 Restaurar backup",
               h("input",{type:"file",accept:".json",onChange:function(e){importBackup(e.target.files[0]);e.target.value="";},style:{display:"none"}})
             )
           ),
-          h("div",{style:{fontSize:9,color:"#94A3B8",marginTop:6,lineHeight:1.5,textAlign:"center"}},
-            "El backup incluye todas las rondas, campos y datos completos"
+          h("div",{style:{fontSize:11,color:"#475569",marginTop:6,lineHeight:1.5,textAlign:"center"}},
+            "Incluye rondas, campos y hándicap. ",offline===true?"✓ La app se abre también sin cobertura.":offline===false?"Aviso: aquí la app necesita conexión para abrirse.":""
           )
         ),
 
         rounds.length===0
-          ? h("div",{style:{textAlign:"center",padding:"40px 0",color:"#94A3B8",fontSize:13}},"No hay rondas. ¡Empieza a jugar!")
+          ? h("div",{style:{textAlign:"center",padding:"40px 0",color:"#475569",fontSize:13}},"No hay rondas. ¡Empieza a jugar!")
           : h("div",null,
-              h("span",{style:C.lbl},"Rondas recientes"),
-              rounds.slice(0,20).map(function(r){
+              h("span",{style:C.lbl},"Rondas"),
+              (showAll?rounds:rounds.slice(0,20)).map(function(r){
                 var st=roundStats(r);
-                return h("div",{key:r.id,style:Object.assign({},C.card,{cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"space-between"}),onClick:function(){setActiveId(r.id);setHoleIdx(0);setForm({lie:"",distanceToHole:"",club:"",miss:"",penalty:0,layup:false});setEditIdx(null);setView("round");}},
+                return h("div",{key:r.id,style:Object.assign({},C.card,{cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"space-between"}),onClick:function(){openRound(r.id);}},
                   h("div",null,
                     h("div",{style:{display:"flex",alignItems:"center",gap:7}},
                       h("div",{style:{fontSize:14,fontWeight:700,color:"#1E3A5F"}},(r.course||"—")),
-                      r.tee&&(function(){var teeColors={"Blancas":"#f0f0f0","Amarillas":"#fbbf24","Azules":"#60a5fa","Rojas":"#f87171"};return h("span",{style:{width:9,height:9,borderRadius:"50%",background:teeColors[r.tee]||"#15803D",display:"inline-block",flexShrink:0}});})()
+                      r.tee&&(function(){var teeColors=TEE_COLORS;return h("span",{style:{width:9,height:9,borderRadius:"50%",background:teeColors[r.tee]||"#15803D",display:"inline-block",flexShrink:0}});})()
                     ),
-                    h("div",{style:{fontSize:10,color:"#64748B",marginTop:3}},new Date(r.date+"T12:00:00").toLocaleDateString("es-ES",{day:"numeric",month:"short",year:"numeric"}))
+                    h("div",{style:{fontSize:11,color:"#475569",marginTop:3}},fmtDate(r.date)+(st&&st.holesPlayed<18?" · "+st.holesPlayed+" hoyos":""))
                   ),
                   h("div",{style:{display:"flex",gap:12,alignItems:"center"}},
                     st&&h("div",{style:{display:"flex",gap:10}},
-                      [{l:"Golpes",v:String(st.totalStrokes),c:"#bbf7d0"},{l:"SG",v:fmt(st.sgTotal,1),c:sgCol(st.sgTotal)}].map(function(x){return h("div",{key:x.l,style:{textAlign:"center"}},h("div",{style:{fontSize:15,fontWeight:700,color:x.c}},x.v),h("div",{style:{fontSize:8,color:"#64748B",letterSpacing:"0.1em",textTransform:"uppercase"}},x.l));})
+                      [{l:"Golpes",v:String(st.totalStrokes),c:"#1E3A5F"},{l:"SG",v:fmt(st.sgTotal,1),c:sgCol(st.sgTotal)}].map(function(x){return h("div",{key:x.l,style:{textAlign:"center"}},h("div",{style:{fontSize:15,fontWeight:700,color:x.c}},x.v),h("div",{style:{fontSize:11,color:"#475569",letterSpacing:"0.1em",textTransform:"uppercase"}},x.l));})
                     ),
                     h("button",{onClick:function(e){e.stopPropagation();if(window.confirm("¿Eliminar esta ronda?"))deleteRound(r.id);},style:{background:"none",border:"none",color:"#2d1010",fontSize:16,cursor:"pointer",touchAction:"manipulation",padding:"4px 6px"}},"🗑")
                   )
                 );
-              })
+              }),
+              rounds.length>20&&h("button",{onClick:function(){setShowAll(!showAll);},style:Object.assign({},smallBtn,{width:"100%",padding:"12px 0"})},showAll?"Ver solo las últimas 20":"Ver las "+rounds.length+" rondas")
             )
       ),
 
       // ══ ROUND VIEW
       view==="round"&&h("div",null,
         !activeRound
-          ? h("div",{style:{textAlign:"center",padding:40}},h("button",{onClick:function(){setShowModal(true);},style:Object.assign({},pbtn(true),{padding:"13px 28px",width:"auto"})},"+ Nueva ronda"))
-          : h("div",null,
-              // Round header stats
+          ? h("div",{style:{textAlign:"center",padding:40}},h("button",{onClick:openNewRound,style:Object.assign({},pbtn(true),{padding:"13px 28px",width:"auto"})},"+ Nueva ronda"))
+          : h("div",{style:{paddingBottom:70}},
+              // Cabecera de la ronda
               (function(){
                 var st=roundStats(activeRound);
-                return h("div",{style:Object.assign({},C.card,{marginBottom:12})},
-                  h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center"}},
-                    h("div",null,
-                      h("div",{style:{display:"flex",alignItems:"center",gap:7}},
-                        h("div",{style:{fontSize:13,fontWeight:700,color:"#1E3A5F"}},activeRound.course),
-                        activeRound.tee&&(function(){var teeColors={"Blancas":"#f0f0f0","Amarillas":"#fbbf24","Azules":"#60a5fa","Rojas":"#f87171"};return h("span",{style:{width:9,height:9,borderRadius:"50%",background:teeColors[activeRound.tee]||"#15803D",display:"inline-block"}});})()
-                      ),
-                      h("div",{style:{fontSize:10,color:"#64748B",marginTop:2}},new Date(activeRound.date+"T12:00:00").toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}))
-                    ),
-                    st&&h("div",{style:{display:"flex",gap:12}},
-                      [{l:"Score",v:fmtScore(st.score),c:st.score<0?"#15803D":st.score===0?"#86efac":"#f87171"},{l:"GIR",v:st.girCount+"/"+st.holesPlayed},{l:"Putts",v:st.totalPutts},{l:"SG",v:fmt(st.sgTotal,1),c:sgCol(st.sgTotal)}].map(function(x){return h("div",{key:x.l,style:{textAlign:"center"}},h("div",{style:{fontSize:15,fontWeight:700,color:x.c||"#15803D"}},x.v),h("div",{style:{fontSize:8,color:"#64748B",letterSpacing:"0.1em",textTransform:"uppercase"}},x.l));})
-                    )
+                return h("div",{style:Object.assign({},C.card,{marginBottom:8,padding:"9px 12px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:8})},
+                  h("button",{"aria-label":"Editar datos de la ronda",onClick:function(){setEditRound({id:activeRound.id,course:activeRound.course,date:activeRound.date,tee:activeRound.tee||""});},style:{background:"none",border:"none",padding:0,textAlign:"left",fontFamily:"Georgia,serif",cursor:"pointer",minWidth:0}},
+                    h("div",{style:{fontSize:14,fontWeight:700,color:"#1E3A5F",display:"flex",alignItems:"center",gap:6}},h("span",{style:{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},activeRound.course),teeDot(activeRound.tee)),
+                    h("div",{style:{fontSize:11,color:"#475569",marginTop:2}},fmtDate(activeRound.date)+" ✏️")
+                  ),
+                  st&&h("div",{style:{display:"flex",gap:11,flexShrink:0}},
+                    [{l:"Score",v:fmtScore(st.score),c:st.score>0?"#B91C1C":"#15803D"},{l:"GIR",v:st.girCount+"/"+st.holesPlayed},{l:"Putts",v:st.totalPutts},{l:"SG",v:fmt(st.sgTotal,1),c:sgCol(st.sgTotal)}].map(function(x){return h("div",{key:x.l,style:{textAlign:"center"}},h("div",{style:{fontSize:15,fontWeight:700,color:x.c||"#1E3A5F"}},x.v),h("div",{style:{fontSize:10,color:"#475569"}},x.l));})
                   )
                 );
               })(),
 
-              // Hole selector
-              h("div",{style:{marginBottom:12}},
-                h("span",{style:C.lbl},"Hoyo"),
-                h("div",{style:{display:"flex",flexWrap:"wrap",gap:5}},
-                  activeRound.holes.map(function(hole,i){
-                    var done=hole.shots.length>0,active=i===holeIdx;
-                    var diff=done?(hole.shots.length+hole.shots.reduce(function(a,s){return a+(s.penalty||0);},0))-hole.par:null;
-                    return h("button",{key:i,onClick:function(){goHole(i);},style:{width:39,height:39,border:active?"2px solid #4ade80":done?"2px solid #1E3A5F":"1px solid #D4C9B4",borderRadius:8,background:active?"#1E3A5F":done?"#EBE5D8":"#EBE5D8",color:active?"#bbf7d0":done?"#15803D":"#64748B",fontSize:12,fontWeight:active?700:500,cursor:"pointer",fontFamily:"Georgia,serif",position:"relative",touchAction:"manipulation"}},
-                      i+1,
-                      done&&!active&&h("span",{style:{position:"absolute",bottom:1,right:2,fontSize:8,color:diff<0?"#15803D":diff===0?"#86efac":"#f87171"}},diff>0?"+":"",diff)
-                    );
-                  })
-                )
+              // Selector de hoyo
+              h("div",{style:{display:"grid",gridTemplateColumns:"repeat(9,1fr)",gap:4,marginBottom:8}},
+                activeRound.holes.map(function(x,i){
+                  var active=i===holeIdx,ok=holeDone(x),d=ok?strokesOf(x.shots)-x.par:null;
+                  var tag=ok?(d>0?"+"+d:d===0?"=":String(d)):x.done==="picked"?"✕":x.shots.length?"…":" ";
+                  return h("button",{key:i,"aria-label":"Hoyo "+(i+1),onClick:function(){goHole(i);},style:{height:40,padding:0,border:active?"2px solid #15803D":ok?"2px solid #1E3A5F":"1px solid #D4C9B4",borderRadius:8,background:active?"#1E3A5F":"#EBE5D8",color:active?"#FFFFFF":"#1E3A5F",fontSize:14,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",lineHeight:1.05,touchAction:"manipulation"}},
+                    h("div",null,i+1),
+                    h("div",{style:{fontSize:11,color:active?"#FFFFFF":d>0?"#B91C1C":d!==null?"#15803D":"#475569"}},tag)
+                  );
+                })
               ),
 
-              // Hole card
-              hole&&h("div",{style:C.card},
-                // Hole header: par + holeLength
-                h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}},
-                  h("div",{style:{display:"flex",alignItems:"baseline",gap:8}},
-                    h("span",{style:{fontSize:10,letterSpacing:"0.3em",color:"#1E3A5F",textTransform:"uppercase"}},"Hoyo"),
-                    h("span",{style:{fontSize:26,fontWeight:700,color:"#1E3A5F"}},holeIdx+1),
-                    shots.length>0&&(function(){var pen=shots.reduce(function(a,s){return a+(s.penalty||0);},0);var d=shots.length+pen-hole.par;return h("span",{style:{fontSize:12,fontWeight:600,color:d<0?"#15803D":d===0?"#86efac":"#f87171"}},d===0?"PAR":d>0?"+"+d:d);})()
+              hole&&h("div",{style:Object.assign({},C.card,{padding:"10px 12px"})},
+                // Hoyo, par y longitud en una línea
+                h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:9}},
+                  h("div",{style:{fontSize:20,fontWeight:700,color:"#1E3A5F",whiteSpace:"nowrap"}},"Hoyo "+(holeIdx+1)),
+                  h("div",{style:{display:"flex",alignItems:"center",gap:4}},
+                    h("span",{style:{fontSize:12,color:"#475569"}},"Par"),
+                    [3,4,5].map(function(p){var on=hole.par===p;return h("button",{key:p,onClick:function(){setPar(p);},style:{width:32,height:32,borderRadius:6,border:on?"2px solid #15803D":"1px solid #D4C9B4",background:on?"#1E3A5F":"#EBE5D8",color:on?"#FFFFFF":"#475569",fontSize:14,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},p);})
                   ),
-                  h("div",{style:{display:"flex",alignItems:"center",gap:7}},
-                    h("span",{style:{fontSize:9,color:"#64748B",textTransform:"uppercase",letterSpacing:"0.1em"}},"Par"),
-                    [3,4,5].map(function(p){return h("button",{key:p,onClick:function(){setPar(p);},style:{width:28,height:28,borderRadius:6,border:hole.par===p?"2px solid #4ade80":"1px solid #D4C9B4",background:hole.par===p?"#1E3A5F":"#EBE5D8",color:hole.par===p?"#bbf7d0":"#94A3B8",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},p);})
+                  h("div",{style:{display:"flex",alignItems:"center",gap:3}},
+                    h("input",{type:"number",inputMode:"numeric","aria-label":"Longitud del hoyo en metros",placeholder:"Largo",value:hole.holeLength||"",onChange:function(e){setHoleLength(e.target.value);},style:Object.assign({},C.inp,{width:66,padding:"6px 4px",textAlign:"center"})}),
+                    h("span",{style:{fontSize:12,color:"#475569"}},"m")
                   )
                 ),
-                // Hole length input (for SG Off the Tee accuracy)
-                h("div",{style:{marginBottom:12,display:"flex",alignItems:"center",gap:10,background:"#F5F0E8",borderRadius:9,padding:"8px 12px",border:"1px solid #FFFFFF"}},
-                  h("span",{style:{fontSize:10,color:"#64748B",flexShrink:0,letterSpacing:"0.1em",textTransform:"uppercase"}},"Longitud"),
-                  h("input",{type:"number",inputMode:"numeric",min:50,max:650,placeholder:"metros (opcional, mejora SG Tee)",value:hole.holeLength||"",onChange:function(e){setHoleLength(e.target.value);},style:Object.assign({},C.inp,{flex:1,fontSize:14,padding:"6px 10px",border:"none",background:"transparent"})}),
-                  h("span",{style:{fontSize:10,color:"#94A3B8"}},hole.holeLength?"m":"")
-                ),
 
-                // Shot list
-                shots.length>0&&h("div",{style:{marginBottom:12}},
+                // Lista de golpes: tocar para editar
+                shots.length>0&&h("div",{style:{marginBottom:9}},
                   swSG.map(function(s,idx){
-                    var li=LIES.find(function(l){return l.id===s.lie;});
+                    var li=LIES.find(function(l){return l.id===s.lie;})||{label:s.lie,col:"#475569"};
                     var mo=MISS_OPTS.find(function(m){return m.id===s.miss;});
-                    return h("div",{key:s.id||idx,style:{display:"flex",alignItems:"center",gap:5,padding:"7px 8px",marginBottom:4,background:editIdx===idx?"#EBE5D8":"#FFFFFF",borderRadius:8,border:editIdx===idx?"1px solid #4ade80":"1px solid #D4C9B4"}},
-                      h("div",{style:{width:18,height:18,borderRadius:"50%",background:"#D4C9B4",display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,color:"#15803D",fontWeight:700,flexShrink:0}},idx+1),
-                      h("div",{style:{width:5,height:5,borderRadius:"50%",background:li?li.col:"#15803D",flexShrink:0}}),
-                      h("span",{style:{fontSize:10,color:li?li.col:"#15803D",width:40,flexShrink:0,textTransform:"uppercase"}},li?li.label:""),
-                      h("span",{style:{fontSize:11,fontWeight:600,color:"#1E3A5F",flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},s.club),
-                      h("span",{style:{fontSize:10,color:"#64748B",flexShrink:0}},s.distanceToHole+"m"),
-                      mo&&h("span",{style:{fontSize:10,color:mo.col,flexShrink:0}},mo.id==="izquierda"?"◀":mo.id==="derecha"?"▶":mo.id==="largo"?"▲":"▼"),
-                      s.penalty>0&&h("span",{style:{fontSize:10,color:"#f87171",flexShrink:0}},"🔴+"+s.penalty),
-                      s.layup&&h("span",{style:{fontSize:10,color:"#c084fc",flexShrink:0}},"🎯"),
-                      s.sg!==null&&h("span",{style:{fontSize:10,fontWeight:700,width:38,textAlign:"right",flexShrink:0,color:sgCol(s.sg)}},fmt(s.sg,2)),
-                      h("button",{onClick:function(){startEdit(idx);},style:{background:"none",border:"none",cursor:"pointer",color:"#64748B",fontSize:13,padding:"2px",touchAction:"manipulation"}},"✏️"),
-                      h("button",{onClick:function(){removeShot(idx);},style:{background:"none",border:"none",cursor:"pointer",color:"#3d1515",fontSize:13,padding:"2px",touchAction:"manipulation"}},"✕")
+                    return h("button",{key:s.id||idx,"aria-label":"Editar golpe "+(idx+1),onClick:function(){startEdit(idx);},style:{width:"100%",display:"flex",alignItems:"center",gap:7,padding:"8px 9px",marginBottom:3,background:editIdx===idx?"#EBE5D8":"#FFFFFF",borderRadius:8,border:editIdx===idx?"2px solid #15803D":"1px solid #D4C9B4",fontFamily:"Georgia,serif",cursor:"pointer",textAlign:"left",color:"#1E3A5F",touchAction:"manipulation"}},
+                      h("span",{style:{fontSize:12,fontWeight:700,width:12,flexShrink:0}},idx+1),
+                      h("span",{style:{fontSize:12,fontWeight:700,color:li.col,width:44,flexShrink:0}},li.label),
+                      h("span",{style:{fontSize:13,fontWeight:600,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},s.club),
+                      mo&&h("span",{style:{fontSize:12,color:mo.col,flexShrink:0}},mo.label.charAt(0)),
+                      s.penalty>0&&h("span",{style:{fontSize:12,fontWeight:700,color:"#B91C1C",flexShrink:0}},"P+"+s.penalty),
+                      s.layup&&h("span",{style:{fontSize:12,flexShrink:0}},"🎯"),
+                      h("span",{style:{fontSize:13,flexShrink:0}},s.distanceToHole+" m"),
+                      h("span",{style:{fontSize:13,fontWeight:700,width:42,textAlign:"right",flexShrink:0,color:sgCol(s.sg)}},fmt(s.sg,2))
                     );
                   }),
-                  (function(){var v=swSG.filter(function(s){return s.sg!==null;});if(!v.length)return null;var tot=v.reduce(function(a,s){return a+s.sg;},0);return h("div",{style:{display:"flex",justifyContent:"flex-end",gap:8,padding:"3px 8px 0"}},h("span",{style:{fontSize:9,color:"#64748B",letterSpacing:"0.12em",textTransform:"uppercase",alignSelf:"center"}},"SG hoyo"),h("span",{style:{fontSize:11,fontWeight:700,color:sgCol(tot)}},fmt(tot)));})()
+                  h("div",{style:{display:"flex",flexWrap:"wrap",gap:6,alignItems:"center",marginTop:6}},
+                    holeDone(hole)
+                      ? h("span",{style:{fontSize:13,fontWeight:700,color:"#15803D",flex:1}},"✓ Terminado: "+strokesOf(shots)+" golpes ("+fmtScore(strokesOf(shots)-hole.par)+")")
+                      : hole.done==="picked"
+                        ? h("span",{style:{fontSize:13,fontWeight:700,color:"#B45309",flex:1}},"Bola levantada: no cuenta en las medias")
+                        : h("span",{style:{fontSize:12,color:"#475569",flex:1}},"Hoyo sin terminar"),
+                    (holeDone(hole)||hole.done==="picked")
+                      ? h("button",{onClick:function(){setDone(false);},style:smallBtn},"Reabrir")
+                      : [h("button",{key:"e",onClick:function(){setDone(true,"Hoyo "+(holeIdx+1)+" terminado");},style:smallBtn},"El último entró"),
+                         h("button",{key:"p",onClick:function(){setDone("picked","Bola levantada en el hoyo "+(holeIdx+1));},style:smallBtn},"Levanté la bola")]
+                  )
                 ),
 
-                // Shot form
-                h("div",{style:{borderTop:"1px solid #D4C9B4",paddingTop:12}},
-                  h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}},
-                    h("span",{style:Object.assign({},C.lbl,{marginBottom:0})},editIdx!==null?"Editar golpe "+(editIdx+1):"Golpe "+(shots.length+1)),
-                    h("button",{onClick:startVoice,style:{display:"flex",alignItems:"center",gap:5,padding:"7px 12px",border:"1px solid "+vBdr,borderRadius:20,cursor:"pointer",fontFamily:"Georgia,serif",fontSize:11,background:vBg,color:vCol,animation:vAnim,touchAction:"manipulation"}},
-                      h("span",{style:{fontSize:14}},vIcon), h("span",null,vLabel)
+                // Formulario
+                h("div",{style:{borderTop:"1px solid #D4C9B4",paddingTop:9}},
+                  h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8,gap:6}},
+                    h("span",{style:{fontSize:14,fontWeight:700,color:"#1E3A5F"}},editIdx!==null?"Editar golpe "+(editIdx+1):insertIdx!==null?"Insertar antes del golpe "+(insertIdx+1):"Golpe "+(shots.length+1)),
+                    editIdx!==null&&h("div",{style:{display:"flex",gap:6}},
+                      h("button",{onClick:function(){startInsert(editIdx);},style:smallBtn},"+ Insertar antes"),
+                      h("button",{onClick:function(){removeShot(editIdx);},style:Object.assign({},smallBtn,{color:"#B91C1C"})},"Borrar")
                     )
                   ),
-                  h("div",{style:{marginBottom:10,padding:"6px 9px",background:"#F5F0E8",borderRadius:7,border:"1px solid #FFFFFF",fontSize:10,color:"#64748B",lineHeight:1.7}},
-                    'Ej: ',h("span",{style:{color:"#64748B"}},'"Tee trescientos ochenta driver"'),h("br",null),
-                    h("span",{style:{color:"#64748B"}},'"Calle ciento veinte hierro siete"'),h("br",null),
-                    h("span",{style:{color:"#64748B"}},'"Green tres putter"'),' · ',h("span",{style:{color:"#64748B"}},'"Bunker veinte cincuenta y ocho"')
+                  h("div",{style:{display:"grid",gridTemplateColumns:"repeat(5,1fr)",gap:4,marginBottom:8}},
+                    LIES.map(function(l){var on=form.lie===l.id;return h("button",{key:l.id,onClick:function(){setForm(function(f){
+                        var toG=l.id==="green", club=toG?"Putter":(f.lie==="green"&&f.club==="Putter"?"":f.club);
+                        return Object.assign({},f,{lie:l.id,club:club},toG?{miss:"",penalty:0,layup:false}:{});
+                      });setMoreClubs(false);},style:{height:42,padding:0,border:on?"2px solid "+l.col:"1px solid #D4C9B4",borderRadius:8,background:on?l.col:"#F5F0E8",color:on?"#FFFFFF":l.col,fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},l.label);})
                   ),
-                  vText&&vState!=="idle"&&h("div",{style:{marginBottom:9,padding:"6px 9px",background:"#FFFFFF",borderRadius:7,fontSize:11,color:vState==="ok"?"#15803D":vState==="error"?"#f87171":"#94A3B8",fontStyle:"italic"}},'"'+vText+'"'),
-
-                  // Lie
-                  h("div",{style:{marginBottom:11}},
-                    h("span",{style:C.sub},"Lie"),
-                    h("div",{style:{display:"flex",gap:5,flexWrap:"wrap"}},
-                      LIES.map(function(l){return h("button",{key:l.id,onClick:function(){setForm(function(f){
-                          var nextClub = l.id==="green"&&!f.club ? "Putter" : f.club;
-                          return Object.assign({},f,{lie:l.id,miss:"",club:nextClub,penalty:0,layup:false});
-                        });},style:chip(form.lie===l.id,l.col)},l.icon+" "+l.label);})
-                    )
+                  h("div",{style:{display:"flex",gap:6,alignItems:"center",marginBottom:8}},
+                    h("input",{type:"number",inputMode:"decimal",step:"0.1",min:"0","aria-label":"Distancia al hoyo en metros",placeholder:"Metros al hoyo",value:form.distanceToHole,onChange:function(e){var v=e.target.value;setForm(function(f){return Object.assign({},f,{distanceToHole:v});});},style:Object.assign({},C.inp,{flex:1,minWidth:0,fontSize:18,padding:"9px 11px"})}),
+                    h("button",{onClick:startVoice,style:{padding:"11px 13px",border:"1px solid "+vBdr,borderRadius:8,cursor:"pointer",fontFamily:"Georgia,serif",fontSize:13,background:vBg,color:vCol,animation:vAnim,flexShrink:0,touchAction:"manipulation"}},vIcon+" "+vLabel)
                   ),
-
-                  // Penalty toggle + selector
-                  form.lie&&form.lie!=="green"&&h("div",{style:{marginBottom:11}},
-                    h("button",{onClick:function(){setForm(function(f){return Object.assign({},f,{penalty:f.penalty>0?0:1});});},
-                      style:{padding:"7px 13px",border:form.penalty>0?"2px solid #f87171":"1px solid #D4C9B4",
-                        borderRadius:8,background:form.penalty>0?"#2a0a0a":"#F5F0E8",
-                        color:form.penalty>0?"#f87171":"#94A3B8",fontSize:12,cursor:"pointer",
-                        fontFamily:"Georgia,serif",touchAction:"manipulation"}},
-                      "🔴 Penalidad"+(form.penalty>0?" +"+form.penalty:"")
-                    ),
-                    form.penalty>0&&h("div",{style:{display:"flex",gap:6,marginTop:7}},
-                      [1,2].map(function(n){
-                        return h("button",{key:n,onClick:function(){setForm(function(f){return Object.assign({},f,{penalty:n});});},
-                          style:{padding:"7px 18px",border:form.penalty===n?"2px solid #f87171":"1px solid #D4C9B4",
-                            borderRadius:8,background:form.penalty===n?"#2a0a0a":"#F5F0E8",
-                            color:form.penalty===n?"#f87171":"#94A3B8",fontSize:13,fontWeight:form.penalty===n?700:400,
-                            cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},
-                          "+"+n
-                        );
-                      })
-                    )
+                  vText&&vState!=="idle"&&h("div",{style:{marginBottom:8,fontSize:13,color:vCol,fontStyle:"italic"}},'"'+vText+'"'),
+                  h("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:4,marginBottom:8}},
+                    (function(){
+                      var list=moreClubs?clubOrder:clubOrder.slice(0,7);
+                      if(formClub&&list.indexOf(formClub)<0) list=[formClub].concat(list.slice(0,6));
+                      return list.map(function(c){var on=formClub===c;return h("button",{key:c,onClick:function(){setForm(function(f){return Object.assign({},f,{club:c});});},style:clubBtn(on)},c);})
+                        .concat(h("button",{key:"_mas",onClick:function(){setMoreClubs(!moreClubs);},style:clubBtn(false)},moreClubs?"Menos":"Más…"));
+                    })()
                   ),
-
-                  // Layup toggle (shown for non-green, non-penalty shots)
-                  form.lie&&form.lie!=="green"&&h("div",{style:{marginBottom:11}},
-                    h("button",{onClick:function(){setForm(function(f){return Object.assign({},f,{layup:!f.layup});});},
-                      style:{padding:"7px 14px",border:form.layup?"2px solid #c084fc":"1px solid #D4C9B4",
-                        borderRadius:8,background:form.layup?"#1a0a2a":"#F5F0E8",
-                        color:form.layup?"#c084fc":"#94A3B8",fontSize:12,cursor:"pointer",
-                        fontFamily:"Georgia,serif",touchAction:"manipulation"}},
-                      "🎯 Lay up / Volver a calle"+(form.layup?" ✓":"")
-                    )
+                  form.lie&&form.lie!=="green"&&h("div",{style:{display:"grid",gridTemplateColumns:"repeat(6,1fr)",gap:4}},
+                    MISS_OPTS.map(function(o){var on=form.miss===o.id;return h("button",{key:o.id,"aria-label":"Fallo "+o.id,onClick:function(){setForm(function(f){return Object.assign({},f,{miss:on?"":o.id});});},style:optBtn(on,o.col)},o.label);})
+                      .concat([
+                        h("button",{key:"pen","aria-label":"Penalidad",onClick:function(){setForm(function(f){return Object.assign({},f,{penalty:((f.penalty||0)+1)%3});});},style:optBtn(form.penalty>0,"#B91C1C")},form.penalty>0?"Pen +"+form.penalty:"Pen."),
+                        h("button",{key:"lay",onClick:function(){setForm(function(f){return Object.assign({},f,{layup:!f.layup});});},style:optBtn(form.layup,"#7E22CE")},"Lay up")
+                      ])
                   ),
-
-                  // Miss
-                  ["tee","calle","rough","bunker"].indexOf(form.lie)>=0&&h("div",{style:{marginBottom:11}},
-                    h("span",{style:C.sub},"Fallo ",h("span",{style:{color:"#D4C9B4",letterSpacing:0,textTransform:"none"}},"(opcional)")),
-                    h("div",{style:{display:"flex",gap:5,flexWrap:"wrap"}},
-                      MISS_OPTS.map(function(o){return h("button",{key:o.id,onClick:function(){setForm(function(f){return Object.assign({},f,{miss:f.miss===o.id?"":o.id});});},style:Object.assign({},chip(form.miss===o.id,o.col),{padding:"6px 10px",fontSize:12})},o.label);})
-                    )
-                  ),
-
-                  // Distance
-                  h("div",{style:{marginBottom:11}},
-                    h("span",{style:C.sub},"Distancia al hoyo (metros)"),
-                    h("input",{type:"number",inputMode:"decimal",step:"0.1",min:"0",placeholder:"ej. 150 o 0.5",value:form.distanceToHole,onChange:function(e){setForm(function(f){return Object.assign({},f,{distanceToHole:e.target.value});});},style:Object.assign({},C.inp,{width:160})})
-                  ),
-
-                  // Club
-                  h("div",{style:{marginBottom:14}},
-                    h("span",{style:C.sub},"Palo"),
-                    h("div",{style:{display:"flex",gap:4,flexWrap:"wrap"}},
-                      CLUBS.map(function(c){return h("button",{key:c,onClick:function(){setForm(function(f){return Object.assign({},f,{club:c});});},style:Object.assign({},chip(form.club===c),{padding:"6px 9px",fontSize:12,color:form.club===c?"#bbf7d0":"#64748B",fontWeight:form.club===c?700:400})},c);})
-                    )
-                  ),
-
-                  h("div",{style:{display:"flex",gap:8}},
-                    h("button",{onClick:addShot,disabled:!form.lie||!form.distanceToHole||(!form.club&&form.lie!=="green"),style:pbtn(!!(form.lie&&form.distanceToHole&&(form.club||form.lie==="green")))},editIdx!==null?"✓ Guardar cambios":"+ Añadir golpe"),
-                    editIdx!==null&&h("button",{onClick:cancelEdit,style:{padding:"13px 14px",border:"1px solid #D4C9B4",borderRadius:10,background:"transparent",color:"#64748B",fontSize:13,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"Cancelar")
-                  )
+                  h("details",{style:{marginTop:8,fontSize:12,color:"#475569"}},h("summary",{style:{cursor:"pointer"}},"Ayuda"),
+                    h("div",{style:{lineHeight:1.6,marginTop:4}},"Voz: «calle ciento veinte hierro siete», «bunker veinte cincuenta y ocho», «green dos metros y medio». Iconos: fallo a izquierda, derecha, largo o corto. «Pen.» suma 1 o 2 golpes de penalidad: anótala en el golpe que la provocó. Toca un golpe de la lista para corregirlo, borrarlo o insertar otro antes."))
                 )
               ),
 
-              // Nav
-              h("div",{style:{display:"flex",gap:8,marginTop:10}},
-                h("button",{onClick:function(){goHole(Math.max(0,holeIdx-1));},disabled:holeIdx===0,style:{flex:1,padding:"12px 0",border:"1px solid #D4C9B4",borderRadius:10,background:"transparent",color:holeIdx>0?"#15803D":"#D4C9B4",fontSize:13,cursor:holeIdx>0?"pointer":"default",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"← Anterior"),
-                h("button",{onClick:function(){goHole(Math.min(17,holeIdx+1));},disabled:holeIdx===17,style:{flex:1,padding:"12px 0",border:"1px solid #D4C9B4",borderRadius:10,background:holeIdx<17?"#EBE5D8":"transparent",color:holeIdx<17?"#15803D":"#D4C9B4",fontSize:13,cursor:holeIdx<17?"pointer":"default",fontFamily:"Georgia,serif",fontWeight:600,touchAction:"manipulation"}},"Siguiente →")
+              h("div",{style:{display:"flex",gap:8}},
+                h("button",{onClick:function(){goHole(holeIdx-1);},disabled:holeIdx===0,style:navBtn(holeIdx>0)},"← Anterior"),
+                h("button",{onClick:function(){clearNavState();setView("home");},style:navBtn(true)},"Salir"),
+                h("button",{onClick:function(){goHole(holeIdx+1);},disabled:holeIdx===17,style:navBtn(holeIdx<17)},"Siguiente →")
               ),
-              h("button",{onClick:function(){clearNavState();setView("home");},style:{width:"100%",marginTop:8,padding:"11px 0",border:"1px solid #D4C9B4",borderRadius:10,background:"transparent",color:"#64748B",fontSize:11,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"✓ Guardar y salir de la ronda")
+
+              // Botones siempre visibles
+              h("div",{style:{position:"fixed",left:"50%",transform:"translateX(-50%)",bottom:"calc(58px + max(6px,env(safe-area-inset-bottom)))",width:"100%",maxWidth:480,background:"#FFFFFF",borderTop:"1px solid #D4C9B4",padding:"8px 12px",display:"flex",gap:8,zIndex:35}},
+                (editIdx!==null||insertIdx!==null)
+                  ? [h("button",{key:"g",onClick:function(){addShot(false);},disabled:!formOK,style:Object.assign({},pbtn(formOK),{flex:2})},editIdx!==null?"✓ Guardar cambios":"✓ Insertar golpe"),
+                     h("button",{key:"c",onClick:function(){resetForm(null,activeId,holeIdx);},style:Object.assign({},pbtn(false),{cursor:"pointer",border:"1px solid #D4C9B4"})},"Cancelar")]
+                  : [h("button",{key:"a",onClick:function(){addShot(false);},disabled:!formOK,style:pbtn(formOK)},"+ Añadir golpe"),
+                     h("button",{key:"h",onClick:function(){addShot(true);},disabled:!formOK,style:Object.assign({},pbtn(formOK),formOK?{background:"#15803D"}:{})},"⛳ Embocada")]
+              )
             )
       ),
 
@@ -1730,8 +1729,8 @@ function App() {
         // Filter card
         h("div",{style:Object.assign({},C.card,{marginBottom:12,padding:"12px 13px"})},
           h("div",{style:{display:"flex",gap:4,marginBottom:10,background:"#F5F0E8",borderRadius:8,padding:3,border:"1px solid #FFFFFF"}},
-            h("button",{onClick:function(){setFilterMode("year");},style:{flex:1,padding:"7px 0",border:"none",borderRadius:6,fontFamily:"Georgia,serif",cursor:"pointer",fontSize:11,background:filterMode==="year"?"#1E3A5F":"transparent",color:filterMode==="year"?"#bbf7d0":"#94A3B8",fontWeight:filterMode==="year"?700:400,touchAction:"manipulation"}},"Por Año"),
-            h("button",{onClick:function(){setFilterMode("range");},style:{flex:1,padding:"7px 0",border:"none",borderRadius:6,fontFamily:"Georgia,serif",cursor:"pointer",fontSize:11,background:filterMode==="range"?"#1E3A5F":"transparent",color:filterMode==="range"?"#bbf7d0":"#94A3B8",fontWeight:filterMode==="range"?700:400,touchAction:"manipulation"}},"Por Fechas")
+            h("button",{onClick:function(){setFilterMode("year");},style:{flex:1,padding:"7px 0",border:"none",borderRadius:6,fontFamily:"Georgia,serif",cursor:"pointer",fontSize:11,background:filterMode==="year"?"#1E3A5F":"transparent",color:filterMode==="year"?"#bbf7d0":"#475569",fontWeight:filterMode==="year"?700:400,touchAction:"manipulation"}},"Por Año"),
+            h("button",{onClick:function(){setFilterMode("range");},style:{flex:1,padding:"7px 0",border:"none",borderRadius:6,fontFamily:"Georgia,serif",cursor:"pointer",fontSize:11,background:filterMode==="range"?"#1E3A5F":"transparent",color:filterMode==="range"?"#bbf7d0":"#475569",fontWeight:filterMode==="range"?700:400,touchAction:"manipulation"}},"Por Fechas")
           ),
           filterMode==="year"&&h("div",{style:{display:"flex",gap:5,flexWrap:"wrap"}},
             h("button",{onClick:function(){setYear("all");},style:Object.assign({},chip(year==="all"),{padding:"5px 11px",fontSize:11})},"Todos"),
@@ -1740,23 +1739,23 @@ function App() {
           filterMode==="range"&&h("div",null,
             h("div",{style:{display:"flex",gap:8,alignItems:"flex-start",flexWrap:"wrap"}},
               h("div",{style:{flex:1,minWidth:130}},h("span",{style:C.sub},"Desde"),h("input",{type:"date",value:dateFrom,onChange:function(e){setDateFrom(e.target.value);},style:Object.assign({},C.inp,{width:"100%",fontSize:13,padding:"8px 10px"})})),
-              h("div",{style:{color:"#94A3B8",fontSize:18,paddingTop:22}},"→"),
+              h("div",{style:{color:"#475569",fontSize:18,paddingTop:22}},"→"),
               h("div",{style:{flex:1,minWidth:130}},h("span",{style:C.sub},"Hasta"),h("input",{type:"date",value:dateTo,onChange:function(e){setDateTo(e.target.value);},style:Object.assign({},C.inp,{width:"100%",fontSize:13,padding:"8px 10px"})})),
-              h("button",{onClick:function(){setDateFrom("");setDateTo("");},style:{padding:"8px 11px",border:"1px solid #D4C9B4",borderRadius:8,background:"transparent",color:"#64748B",fontSize:10,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation",marginTop:20}},"Borrar")
+              h("button",{onClick:function(){setDateFrom("");setDateTo("");},style:{padding:"8px 11px",border:"1px solid #D4C9B4",borderRadius:8,background:"transparent",color:"#475569",fontSize:11,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation",marginTop:20}},"Borrar")
             ),
-            filtered.length>0&&h("div",{style:{marginTop:7,fontSize:10,color:"#15803D"}},filtered.length+" ronda"+(filtered.length!==1?"s":"")+" en el periodo")
+            filtered.length>0&&h("div",{style:{marginTop:7,fontSize:11,color:"#15803D"}},filtered.length+" ronda"+(filtered.length!==1?"s":"")+" en el periodo")
           )
         ),
 
         // Export buttons
         stats&&h("div",{style:{display:"flex",gap:8,marginBottom:12}},
-          h("button",{onClick:function(){exportPDF(stats,hcp,year,filterMode,dateFrom,dateTo,rounds);},style:{flex:1,padding:"11px 0",border:"1px solid #1E3A5F",borderRadius:10,background:"#EBE5D8",color:"#15803D",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"📄 PDF"),
+          h("button",{onClick:function(){exportPDF(stats,hcp,year,filterMode,dateFrom,dateTo,filtered);},style:{flex:1,padding:"11px 0",border:"1px solid #1E3A5F",borderRadius:10,background:"#EBE5D8",color:"#15803D",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"📄 PDF"),
           h("button",{onClick:function(){exportExcel(stats,filtered,year,filterMode,dateFrom,dateTo);},style:{flex:1,padding:"11px 0",border:"1px solid #1a5c28",borderRadius:10,background:"#EBE5D8",color:"#1E3A5F",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation"}},"📊 Excel")
         ),
 
         // No stats
         !stats
-          ? h("div",{style:{textAlign:"center",padding:"50px 0",color:"#94A3B8"}},h("div",{style:{fontSize:44,marginBottom:10}},"📊"),h("div",{style:{fontSize:13}},"No hay datos para mostrar"))
+          ? h("div",{style:{textAlign:"center",padding:"50px 0",color:"#475569"}},h("div",{style:{fontSize:44,marginBottom:10}},"📊"),h("div",{style:{fontSize:13}},"No hay datos para mostrar"))
           : h("div",null,
 
               // Tabs — 2-row layout for mobile comfort
@@ -1764,16 +1763,16 @@ function App() {
                 h("div",{style:{display:"flex",gap:3,background:"#F5F0E8",borderRadius:"10px 10px 0 0",padding:"3px 3px 0",border:"1px solid #D4C9B4",borderBottom:"none"}},
                   [["general","🏠","General"],["sg","📊","SG"],["approach","🎯","Approach"]].map(function(item){
                     var id=item[0],icon=item[1],lbl=item[2],on=tab===id;
-                    return h("button",{key:id,onClick:function(){setTab(id);},style:{flex:1,padding:"9px 4px 7px",border:"none",borderRadius:"7px 7px 0 0",fontFamily:"Georgia,serif",cursor:"pointer",background:on?"#1E3A5F":"transparent",color:on?"#FFFFFF":"#94A3B8",fontWeight:on?700:400,touchAction:"manipulation",display:"flex",flexDirection:"column",alignItems:"center",gap:2}},
+                    return h("button",{key:id,onClick:function(){setTab(id);},style:{flex:1,padding:"9px 4px 7px",border:"none",borderRadius:"7px 7px 0 0",fontFamily:"Georgia,serif",cursor:"pointer",background:on?"#1E3A5F":"transparent",color:on?"#FFFFFF":"#475569",fontWeight:on?700:400,touchAction:"manipulation",display:"flex",flexDirection:"column",alignItems:"center",gap:2}},
                       h("span",{style:{fontSize:15}},icon),
-                      h("span",{style:{fontSize:10}},lbl)
+                      h("span",{style:{fontSize:11}},lbl)
                     );
                   })
                 ),
                 h("div",{style:{display:"flex",gap:3,background:"#FFFFFF",borderRadius:"0 0 10px 10px",padding:"0 3px 3px",border:"1px solid #D4C9B4",borderTop:"1px solid #D4C9B4"}},
                   [["clubs","🏌️","Palos"],["putting_sg","⬤","Putting"]].map(function(item){
                     var id=item[0],icon=item[1],lbl=item[2],on=tab===id;
-                    return h("button",{key:id,onClick:function(){setTab(id);},style:{flex:1,padding:"7px 4px",border:"none",borderRadius:"0 0 7px 7px",fontFamily:"Georgia,serif",cursor:"pointer",background:on?"#1E3A5F":"transparent",color:on?"#FFFFFF":"#94A3B8",fontWeight:on?700:400,touchAction:"manipulation",display:"flex",alignItems:"center",justifyContent:"center",gap:6}},
+                    return h("button",{key:id,onClick:function(){setTab(id);},style:{flex:1,padding:"7px 4px",border:"none",borderRadius:"0 0 7px 7px",fontFamily:"Georgia,serif",cursor:"pointer",background:on?"#1E3A5F":"transparent",color:on?"#FFFFFF":"#475569",fontWeight:on?700:400,touchAction:"manipulation",display:"flex",alignItems:"center",justifyContent:"center",gap:6}},
                       h("span",{style:{fontSize:13}},icon),
                       h("span",{style:{fontSize:11}},lbl)
                     );
@@ -1784,24 +1783,25 @@ function App() {
               // ── GENERAL TAB
               tab==="general"&&h("div",{className:"fi"},
                 h("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:7,marginBottom:14}},
-                  h(KPI,{val:stats.avgScore!==null?(stats.avgScore>=0?"+":"")+stats.avgScore.toFixed(1):"—",label:"Score",col:stats.avgScore<0?"#15803D":stats.avgScore===0?"#86efac":"#f87171",icon:"🏌️"}),
+                  h(KPI,{val:stats.avgScore!==null?(stats.avgScore>=0?"+":"")+stats.avgScore.toFixed(1):"—",label:"Score",col:stats.avgScore<0?"#15803D":stats.avgScore===0?"#15803D":"#B91C1C",icon:"🏌️"}),
                   h(KPI,{val:stats.avgGIR!==null?stats.avgGIR.toFixed(1)+"%":"—",label:"GIR%",icon:"🎯"}),
                   h(KPI,{val:stats.avgPutts!==null?stats.avgPutts.toFixed(1):"—",label:"Putts",icon:"⬤"}),
                   h(KPI,{val:fmt(stats.avgSG,2),label:"SG Total",col:sgCol(stats.avgSG),icon:"📊"})
                 ),
                 h("div",{style:Object.assign({},C.card,{marginBottom:10})},
                   h("span",{style:C.lbl},"Estadísticas de ronda"),
+                  h("div",{style:{fontSize:12,color:"#475569",marginBottom:6}},"Golpes, putts y SG son medias por 18 hoyos. Solo cuentan hoyos terminados; mejor score, solo rondas de 18."),
                   h("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}},
                     [
-                      ["Rondas jugadas", stats.n],
-                      ["Media golpes", stats.rs.length>0?(stats.totalShots/stats.rs.length).toFixed(1):"—"],
+                      ["Rondas jugadas", stats.n+(stats.partial?" ("+stats.partial+" incompl.)":"")],
+                      ["Media golpes", stats.avgStrokes.toFixed(1)],
                       ["GIR promedio", stats.avgGIR!==null?stats.avgGIR.toFixed(1)+"%":"—"],
                       ["Fairways (%)", stats.avgFIR!==null?stats.avgFIR.toFixed(1)+"%":"—"],
                       ["Media putts", stats.avgPutts!==null?stats.avgPutts.toFixed(1):"—"],
                       ["Scrambling", stats.avgScrambling!==null?stats.avgScrambling.toFixed(1)+"%  ("+stats.totalScramblingMade+"/"+stats.totalScramblingTotal+")":"—"],
                       ["Sand saves", stats.avgSandSave!==null?stats.avgSandSave.toFixed(1)+"%  ("+stats.totalSandSaves+"/"+stats.totalSandTotal+")":"—"],
-                      ["Mejor score", (function(){var best=stats.rs.reduce(function(b,r){return r.st.score<b?r.st.score:b;},999);if(best===999)return "—";var bestR=stats.rs.find(function(r){return r.st&&r.st.score===best;});return bestR&&bestR.st?String(bestR.st.totalStrokes):"—";})()],
-                    ].map(function(row){return h("div",{key:row[0],style:{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:"1px solid #F5F0E8"}},h("span",{style:{fontSize:11,color:"#64748B"}},(row[0])),h("span",{style:{fontSize:12,fontWeight:700,color:"#1E3A5F"}},(row[1])));})
+                      ["Mejor score", stats.bestScore],
+                    ].map(function(row){return h("div",{key:row[0],style:{display:"flex",justifyContent:"space-between",padding:"6px 0",borderBottom:"1px solid #F5F0E8"}},h("span",{style:{fontSize:11,color:"#475569"}},(row[0])),h("span",{style:{fontSize:12,fontWeight:700,color:"#1E3A5F"}},(row[1])));})
                   )
                 ),
                 // Recent rounds table
@@ -1811,13 +1811,13 @@ function App() {
                   return h("div",{key:r.id,style:{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"8px 11px",marginBottom:5,background:"#FFFFFF",borderRadius:9,border:"1px solid #FFFFFF"}},
                     h("div",null,
                       h("div",{style:{fontSize:12,fontWeight:600,color:"#1E3A5F"}},r.course.length>22?r.course.slice(0,20)+"..":r.course),
-                      h("div",{style:{fontSize:10,color:"#64748B"}},r.date)
+                      h("div",{style:{fontSize:11,color:"#475569"}},fmtDate(r.date)+(s.holesPlayed<18?" · "+s.holesPlayed+" h":""))
                     ),
                     h("div",{style:{display:"flex",gap:10}},
-                      h("span",{style:{fontSize:13,fontWeight:700,color:d<0?"#15803D":d===0?"#86efac":"#f87171"}},fmtScore(d)),
-                      h("span",{style:{fontSize:11,color:"#64748B"}},"GIR "+s.girCount+"/"+s.holesPlayed),
-                      h("span",{style:{fontSize:11,color:"#64748B"}},s.firPct!==null&&s.firPct!==undefined?s.firPct.toFixed(0)+"%FW":"—"),
-                      h("span",{style:{fontSize:11,color:"#64748B"}},s.totalPutts!==null&&s.totalPutts!==undefined?s.totalPutts+"Ptt":"—"),
+                      h("span",{style:{fontSize:13,fontWeight:700,color:d<0?"#15803D":d===0?"#15803D":"#B91C1C"}},fmtScore(d)),
+                      h("span",{style:{fontSize:11,color:"#475569"}},"GIR "+s.girCount+"/"+s.holesPlayed),
+                      h("span",{style:{fontSize:11,color:"#475569"}},s.firPct!==null&&s.firPct!==undefined?s.firPct.toFixed(0)+"%FW":"—"),
+                      h("span",{style:{fontSize:11,color:"#475569"}},s.totalPutts!==null&&s.totalPutts!==undefined?s.totalPutts+"Ptt":"—"),
                       h("span",{style:{fontSize:11,fontWeight:700,color:sgCol(s.sgTotal)}},fmt(s.sgTotal,1))
                     )
                   );
@@ -1826,13 +1826,13 @@ function App() {
 
               // ── SG TAB
               tab==="sg"&&h("div",{className:"fi"},
-                h("div",{style:{padding:"9px 12px",marginBottom:12,background:"#F5F0E8",borderRadius:9,border:"1px solid #FFFFFF",fontSize:10,color:"#64748B",lineHeight:1.6}},
+                h("div",{style:{padding:"9px 12px",marginBottom:12,background:"#F5F0E8",borderRadius:9,border:"1px solid #FFFFFF",fontSize:11,color:"#475569",lineHeight:1.6}},
                   "SG: tus strokes ganados/perdidos vs PGA Tour. ",
                   stats.hcpAdj
-                    ? h("span",null,"Ref hcp: lo esperado para un jugador de handicap ",h("span",{style:{color:"#15803D",fontWeight:700}},hcp),".")
+                    ? h("span",null,"Ref hcp: jugar justo a tu hándicap (par + hcp) en los hoyos que has jugado. El total es exacto con estas tablas; el reparto por categorías es orientativo. Hándicap ",h("span",{style:{color:"#15803D",fontWeight:700}},hcp),".")
                     : h("span",null,"Pulsa ",h("span",{style:{color:"#15803D"}},"Hcp")," para ver el ref de tu nivel.")
                 ),
-                h("div",{style:{padding:"8px 11px",marginBottom:12,background:"#F5F0E8",borderRadius:9,border:"1px solid #FFFFFF",fontSize:9,color:"#64748B",lineHeight:1.6}},
+                h("div",{style:{padding:"8px 11px",marginBottom:12,background:"#F5F0E8",borderRadius:9,border:"1px solid #FFFFFF",fontSize:11,color:"#475569",lineHeight:1.6}},
                   "ℹ️ El SG Putting y el SG del Putter en la pestaña Palos pueden diferir si algún golpe desde green no tiene palo registrado, o porque uno promedia por ronda y el otro por golpe."
                 ),
                 [
@@ -1853,8 +1853,8 @@ function App() {
                         stats.hcpAdj&&exp!==0&&v!==null&&!isNaN(v)&&(function(){
                           var gap=parseFloat((v-exp).toFixed(2));
                           var sign=gap>0?"+":"";
-                          return h("div",{style:{fontSize:9,fontWeight:600,
-                            color:gap>0?"#15803D":"#f87171",marginTop:2}},
+                          return h("div",{style:{fontSize:11,fontWeight:600,
+                            color:gap>0?"#15803D":"#B91C1C",marginTop:2}},
                             (gap>0?"↑ ":"↓ ")+sign+gap+" vs hcp");
                         })()
                       )
@@ -1870,8 +1870,8 @@ function App() {
                       stats.hcpAdj&&stats.avgSG!==null&&!isNaN(stats.avgSG)&&(function(){
                         var gap=parseFloat((stats.avgSG-(stats.hcpAdj?stats.hcpAdj.total:0)).toFixed(2));
                         var sign=gap>0?"+":"";
-                        return h("div",{style:{fontSize:9,fontWeight:600,
-                          color:gap>0?"#15803D":"#f87171",marginTop:2}},
+                        return h("div",{style:{fontSize:11,fontWeight:600,
+                          color:gap>0?"#15803D":"#B91C1C",marginTop:2}},
                           (gap>0?"↑ ":"↓ ")+sign+gap+" vs hcp");
                       })()
                     )
@@ -1883,11 +1883,11 @@ function App() {
               // ── APPROACH TAB
               tab==="approach"&&h("div",{className:"fi"},
                 h("span",{style:C.lbl},"Approach · SG y Proximidad al Pin"),
-                h("div",{style:{fontSize:9,color:"#64748B",marginBottom:10,padding:"6px 10px",
+                h("div",{style:{fontSize:11,color:"#475569",marginBottom:10,padding:"6px 10px",
                   background:"#F5F0E8",borderRadius:7,border:"1px solid #FFFFFF"}},
                   "SG medio por golpe en cada zona de distancia"
                 ),
-                h("div",{style:{fontSize:11,color:"#64748B",marginBottom:14,lineHeight:1.6}},
+                h("div",{style:{fontSize:11,color:"#475569",marginBottom:14,lineHeight:1.6}},
                   "Por cada zona de distancia: SG ganado/perdido y a cuántos metros queda la bola del hoyo tras el golpe."
                 ),
                 stats.zones.map(function(z){
@@ -1898,23 +1898,23 @@ function App() {
                     h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:hasData?10:0}},
                       h("div",null,
                         h("div",{style:{fontSize:14,fontWeight:700,color:"#1E3A5F"}},z.label),
-                        h("div",{style:{fontSize:9,color:"#64748B",marginTop:2}},z.n+" golpe"+(z.n!==1?"s":"")+(hasProx?" · "+z.proxN+" con proximidad":""))
+                        h("div",{style:{fontSize:11,color:"#475569",marginTop:2}},z.n+" golpe"+(z.n!==1?"s":"")+(hasProx?" · "+z.proxN+" con proximidad":""))
                       ),
                       hasData&&h("div",{style:{display:"flex",gap:12,alignItems:"center"}},
                         // SG badge
                         h("div",{style:{textAlign:"center",background:"#F5F0E8",borderRadius:8,padding:"6px 10px",border:"1px solid #FFFFFF"}},
                           h("div",{style:{fontSize:16,fontWeight:700,color:sgCol(z.avg)}},fmt(z.avg,3)),
-                          h("div",{style:{fontSize:8,color:"#64748B",letterSpacing:"0.1em",textTransform:"uppercase",marginTop:1}},"SG")
+                          h("div",{style:{fontSize:11,color:"#475569",letterSpacing:"0.1em",textTransform:"uppercase",marginTop:1}},"SG")
                         ),
                         // Proximity badge
                         hasProx
                           ? h("div",{style:{textAlign:"center",background:"#F5F0E8",borderRadius:8,padding:"6px 10px",border:"1px solid #FFFFFF"}},
-                              h("div",{style:{fontSize:16,fontWeight:700,color:"#fbbf24"}},z.avgProx.toFixed(1)+"m"),
-                              h("div",{style:{fontSize:8,color:"#64748B",letterSpacing:"0.1em",textTransform:"uppercase",marginTop:1}},"Al pin")
+                              h("div",{style:{fontSize:16,fontWeight:700,color:"#B45309"}},z.avgProx.toFixed(1)+"m"),
+                              h("div",{style:{fontSize:11,color:"#475569",letterSpacing:"0.1em",textTransform:"uppercase",marginTop:1}},"Al pin")
                             )
                           : h("div",{style:{textAlign:"center",background:"#F5F0E8",borderRadius:8,padding:"6px 10px",border:"1px solid #FFFFFF"}},
-                              h("div",{style:{fontSize:14,color:"#94A3B8"}},"—"),
-                              h("div",{style:{fontSize:8,color:"#94A3B8",letterSpacing:"0.1em",textTransform:"uppercase",marginTop:1}},"Al pin")
+                              h("div",{style:{fontSize:14,color:"#475569"}},"—"),
+                              h("div",{style:{fontSize:11,color:"#475569",letterSpacing:"0.1em",textTransform:"uppercase",marginTop:1}},"Al pin")
                             )
                       )
                     ),
@@ -1924,41 +1924,41 @@ function App() {
                       hasProx&&z.proxN>1&&h("div",{style:{display:"flex",justifyContent:"space-between",marginTop:7,padding:"6px 9px",background:"#F5F0E8",borderRadius:7}},
                         h("div",{style:{textAlign:"center"}},
                           h("div",{style:{fontSize:11,fontWeight:700,color:"#15803D"}},z.minProx.toFixed(1)+"m"),
-                          h("div",{style:{fontSize:8,color:"#64748B",textTransform:"uppercase",letterSpacing:"0.1em"}},"Mejor")
+                          h("div",{style:{fontSize:11,color:"#475569",textTransform:"uppercase",letterSpacing:"0.1em"}},"Mejor")
                         ),
                         h("div",{style:{textAlign:"center",alignSelf:"center"}},
-                          h("div",{style:{fontSize:9,color:"#64748B"}},"Dispersión"),
-                          h("div",{style:{fontSize:10,color:"#64748B",marginTop:1}},(z.maxProx-z.minProx).toFixed(1)+"m")
+                          h("div",{style:{fontSize:11,color:"#475569"}},"Rango"),
+                          h("div",{style:{fontSize:11,color:"#475569",marginTop:1}},(z.maxProx-z.minProx).toFixed(1)+"m")
                         ),
                         h("div",{style:{textAlign:"center"}},
-                          h("div",{style:{fontSize:11,fontWeight:700,color:"#f87171"}},z.maxProx.toFixed(1)+"m"),
-                          h("div",{style:{fontSize:8,color:"#64748B",textTransform:"uppercase",letterSpacing:"0.1em"}},"Peor")
+                          h("div",{style:{fontSize:11,fontWeight:700,color:"#B91C1C"}},z.maxProx.toFixed(1)+"m"),
+                          h("div",{style:{fontSize:11,color:"#475569",textTransform:"uppercase",letterSpacing:"0.1em"}},"Peor")
                         )
                       )
                     )
                   );
                 }),
-                h("div",{style:{padding:"10px 12px",background:"#F5F0E8",borderRadius:10,border:"1px solid #FFFFFF",marginTop:4,fontSize:10,color:"#64748B",lineHeight:1.7}},
-                  "La proximidad se calcula automáticamente como la distancia del siguiente golpe tras el approach. Para verla necesitas registrar el golpe siguiente (lie + distancia desde donde quedó la bola)."
+                h("div",{style:{padding:"10px 12px",background:"#F5F0E8",borderRadius:10,border:"1px solid #FFFFFF",marginTop:4,fontSize:11,color:"#475569",lineHeight:1.7}},
+                  "La proximidad es la distancia desde la que juegas el golpe siguiente (0 si la embocas). No se cuentan los golpes con penalidad."
                 )
               ),
 
               // ── CLUBS TAB
               tab==="clubs"&&h("div",{className:"fi"},
-                h("div",{style:{fontSize:9,color:"#64748B",marginBottom:10,padding:"6px 10px",
+                h("div",{style:{fontSize:11,color:"#475569",marginBottom:10,padding:"6px 10px",
                   background:"#F5F0E8",borderRadius:7,border:"1px solid #FFFFFF"}},
                   "SG medio por golpe con cada palo (mín. 3 golpes registrados)"
                 ),
                 stats.topClubs.length===0
-                  ? h("div",{style:{textAlign:"center",padding:"30px 0",color:"#94A3B8",fontSize:12}},"Necesitas más golpes registrados (mín. 3 por palo)")
+                  ? h("div",{style:{textAlign:"center",padding:"30px 0",color:"#475569",fontSize:12}},"Necesitas más golpes registrados (mín. 3 por palo)")
                   : h("div",null,
                       h("span",{style:C.lbl},"SG por palo (mín. 3 golpes)"),
                       stats.topClubs.map(function(cl,i){
                         return h("div",{key:cl.club,style:{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",marginBottom:5,background:"#FFFFFF",borderRadius:10,border:"1px solid #FFFFFF"}},
-                          h("div",{style:{width:22,height:22,borderRadius:"50%",background:"#D4C9B4",display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,color:i<3?"#fbbf24":"#64748B",fontWeight:700,flexShrink:0}},i+1),
+                          h("div",{style:{width:22,height:22,borderRadius:"50%",background:"#D4C9B4",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,color:i<3?"#B45309":"#475569",fontWeight:700,flexShrink:0}},i+1),
                           h("div",{style:{flex:1}},
                             h("div",{style:{fontSize:13,fontWeight:600,color:"#1E3A5F"}},cl.club),
-                            h("div",{style:{fontSize:9,color:"#64748B"}},cl.n+" golpes")
+                            h("div",{style:{fontSize:11,color:"#475569"}},cl.n+" golpes")
                           ),
                           h("div",{style:{textAlign:"right"}},
                             h("div",{style:{fontSize:16,fontWeight:700,color:sgCol(cl.avg)}},fmt(cl.avg,3)),
@@ -1971,7 +1971,7 @@ function App() {
 
               // ── MISSES TAB
               tab==="putting_sg"&&h("div",{className:"fi"},
-                h("div",{style:{fontSize:9,color:"#64748B",marginBottom:10,padding:"6px 10px",
+                h("div",{style:{fontSize:11,color:"#475569",marginBottom:10,padding:"6px 10px",
                   background:"#EBE5D8",borderRadius:7,border:"1px solid #D4C9B4"}},
                   "SG medio por golpe desde el green, por zona de distancia"
                 ),
@@ -1995,7 +1995,7 @@ function App() {
                       var round=roundMap[r.id];
                       if(!round) return;
                       round.holes.forEach(function(hole){
-                        var sg=calcSG(hole.shots,hole.par,hole.holeLength||null);
+                        var sg=holeSG(hole);
                         sg.forEach(function(s){
                           if(s.sgCat!=="putting"||s.sg===null) return;
                           var d=parseFloat(s.distanceToHole);
@@ -2009,7 +2009,7 @@ function App() {
                   return h("div",null,
                     puttZones.map(function(z){
                       if(z.n===0) return null;
-                      var col=z.avg===null?"#94A3B8":z.avg>=0?"#15803D":"#DC2626";
+                      var col=z.avg===null?"#475569":z.avg>=0?"#15803D":"#DC2626";
                       var barW=z.avg!==null?Math.min(100,Math.abs(z.avg)/0.5*100):0;
                       return h("div",{key:z.label,style:{background:"#FFFFFF",border:"1px solid #D4C9B4",borderRadius:10,padding:"10px 13px",marginBottom:8}},
                         h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}},
@@ -2018,7 +2018,7 @@ function App() {
                             h("div",{style:{fontSize:20,fontWeight:700,color:col}},
                               z.avg!==null?(z.avg>=0?"+":"")+z.avg.toFixed(3):"—"
                             ),
-                            h("div",{style:{fontSize:10,color:"#94A3B8"}},z.n+" golpe"+(z.n!==1?"s":""))
+                            h("div",{style:{fontSize:11,color:"#475569"}},z.n+" golpe"+(z.n!==1?"s":""))
                           )
                         ),
                         h("div",{style:{height:5,background:"#E2E8F0",borderRadius:3,overflow:"hidden"}},
@@ -2039,7 +2039,7 @@ function App() {
       [["home","🏠","Inicio"],["round","⛳","Ronda"],["stats","📊","Stats"]].map(function(item){
         var id=item[0],icon=item[1],lbl=item[2];
         var isActive=view===id;
-        return h("button",{key:id,onClick:function(){if(id==="round"&&!activeRound){setShowModal(true);return;}setView(id);},style:{flex:1,padding:"8px 0",border:"none",borderRadius:9,fontFamily:"Georgia,serif",cursor:"pointer",fontSize:11,background:isActive?"linear-gradient(135deg,#1E3A5F,#15803d)":"transparent",color:isActive?"#bbf7d0":"#94A3B8",fontWeight:isActive?700:400,touchAction:"manipulation",display:"flex",flexDirection:"column",alignItems:"center",gap:2}},
+        return h("button",{key:id,onClick:function(){if(id==="round"&&!activeRound){openNewRound();return;}setView(id);},style:{flex:1,padding:"8px 0",border:"none",borderRadius:9,fontFamily:"Georgia,serif",cursor:"pointer",fontSize:11,background:isActive?"linear-gradient(135deg,#1E3A5F,#15803d)":"transparent",color:isActive?"#FFFFFF":"#CBD5E1",fontWeight:isActive?700:400,touchAction:"manipulation",display:"flex",flexDirection:"column",alignItems:"center",gap:2}},
           h("span",{style:{fontSize:17}},icon), h("span",null,lbl)
         );
       })
