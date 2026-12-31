@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- v20261231d -->
+<!-- v20261231e -->
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
@@ -96,8 +96,8 @@ var LIES = [
   {id:"green",  label:"Green",  icon:"⬤", col:"#0F766E"},
 ];
 var MISS_OPTS = [
-  {id:"izquierda",label:"◀ Izq",  col:"#1D4ED8"},
-  {id:"derecha",  label:"▶ Der",  col:"#C2410C"},
+  {id:"izquierda",label:"◀\uFE0E Izq",  col:"#1D4ED8"},
+  {id:"derecha",  label:"▶\uFE0E Der",  col:"#C2410C"},
   {id:"largo",    label:"▲ Largo",col:"#7E22CE"},
   {id:"corto",    label:"▼ Corto",col:"#92400E"},
 ];
@@ -1121,7 +1121,7 @@ function App() {
     // Después de un golpe desde green, el siguiente también es desde green
     var lastG=!!(hh&&hh.shots.length&&hh.shots[hh.shots.length-1].lie==="green"&&!holeDone(hh)&&hh.done!=="picked");
     setEditIdx(null); setInsertIdx(null); setMoreClubs(false); setFresh(true); setLenDraft(null);
-    setForm({lie:first?"tee":lastG?"green":"",distanceToHole:first&&hh.holeLength?String(hh.holeLength):"",club:"",miss:"",penalty:0,layup:false});
+    setForm({lie:first?"tee":lastG?"green":"",distanceToHole:first&&hh.holeLength?String(hh.holeLength):"",club:first&&hh.par>=4?"Driver":"",miss:"",penalty:0,layup:false});
   }
   function addRound(){
     var name = selCourse ? selCourse.name : course.trim();
@@ -1198,7 +1198,16 @@ function App() {
   function resolveCorrupt(recover){ corruptRef.current=false; if(recover) mergeIn(corrupt.snap); setCorrupt(null); }
 
   function goHole(i){ setHoleIdx(i); resetForm(null,activeId,i); saveNavState(activeId,i); }
-  function setPar(p){ updateHole(holeIdx,function(x){return Object.assign({},x,{par:p});}); }
+  function setPar(p){
+    updateHole(holeIdx,function(x){return Object.assign({},x,{par:p});});
+    if(editIdx===null&&insertIdx===null) setForm(function(f){return f.lie==="tee"&&(!f.club||f.club==="Driver")?Object.assign({},f,{club:p>=4?"Driver":""}):f;});
+  }
+  // Palo al cambiar de sitio: en la salida de par 4 y 5, driver; el que venía puesto no pasa a otro lie
+  function defClub(f,lie){
+    if(lie==="green") return "Putter";
+    if(lie==="tee") return (!f.club||f.club==="Putter")?(hole.par>=4?"Driver":""):f.club;
+    return (f.lie==="green"&&f.club==="Putter")||(f.lie==="tee"&&f.club==="Driver")?"":f.club;
+  }
   function setHoleLength(v){
     var n=parseFloat(v)||null;
     updateHole(holeIdx,function(x){return Object.assign({},x,{holeLength:n});});
@@ -1246,8 +1255,8 @@ function App() {
   function setDist(v){ setForm(function(f){return Object.assign({},f,{distanceToHole:v});}); setFresh(true); }
   function pickLie(id){
     setForm(function(f){
-      var toG=id==="green", club=toG?"Putter":(f.lie==="green"&&f.club==="Putter"?"":f.club);
-      return Object.assign({},f,{lie:id,club:club},toG?{miss:"",penalty:0,layup:false}:{});
+      var toG=id==="green";
+      return Object.assign({},f,{lie:id,club:defClub(f,id)},toG?{miss:"",penalty:0,layup:false}:{});
     });
     setMoreClubs(false);
   }
@@ -1274,7 +1283,7 @@ function App() {
       var texts=Array.from(e.results[0]).map(function(a){return a.transcript;});
       var text=texts[0]; setVText(text);
       var parsed=parseVoice(text);
-      if(Object.keys(parsed).length>0){setForm(function(f){return Object.assign({},f,parsed);});setMoreClubs(false);setFresh(true);setLenDraft(null);setVState("ok");}
+      if(Object.keys(parsed).length>0){setForm(function(f){return Object.assign({},f,parsed.lie&&parsed.lie!==f.lie?{club:defClub(f,parsed.lie)}:{},parsed);});setMoreClubs(false);setFresh(true);setLenDraft(null);setVState("ok");}
       else{setVState("error");}
       setTimeout(function(){setVState("idle");setVText("");},2200);
     };
@@ -1710,7 +1719,7 @@ function App() {
                   h("span",{style:{fontSize:12,fontWeight:700,width:14,flexShrink:0}},idx+1),
                   h("span",{style:{fontSize:12,fontWeight:700,color:li.col,width:44,flexShrink:0}},li.label),
                   h("span",{style:{fontSize:13,fontWeight:600,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},s.club),
-                  mo&&h("span",{style:{fontSize:12,color:mo.col,flexShrink:0}},mo.label.charAt(0)),
+                  mo&&h("span",{style:{fontSize:12,color:mo.col,flexShrink:0}},mo.label.split(" ")[0]),
                   s.penalty>0&&h("span",{style:{fontSize:12,fontWeight:700,color:"#B91C1C",flexShrink:0}},"P+"+s.penalty),
                   s.layup&&h("span",{style:{fontSize:12,flexShrink:0}},"🎯"),
                   h("span",{style:{fontSize:13,flexShrink:0}},String(s.distanceToHole).replace(".",",")+" m"),
