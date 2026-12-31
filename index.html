@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- v20261231c -->
+<!-- v20261231d -->
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
@@ -1023,7 +1023,15 @@ function App() {
   var [fresh,    setFresh]    = useState(true);   // la cifra viene puesta: la primera tecla la sustituye
   var [lenDraft, setLenDraft] = useState(null);   // longitud del hoyo mientras se teclea (null = se teclea la distancia)
   var [showHelp, setShowHelp] = useState(false);
-  var listRef = useRef(null);
+  var [showShots,setShowShots]= useState(false);
+  var [fullH,    setFullH]    = useState(null);   // alto real de la pantalla cuando el iPhone da menos del que hay
+  useEffect(function(){
+    // Abierta desde el icono, el iPhone descuenta la zona de la hora aunque la app ya pinta debajo de ella
+    function measure(){ var p=window.innerHeight>window.innerWidth; setFullH(navigator.standalone===true&&p&&window.innerWidth===screen.width?screen.height:null); }
+    measure(); window.addEventListener("resize",measure);
+    return function(){window.removeEventListener("resize",measure);};
+  },[]);
+  useEffect(function(){ setShowShots(false); if(view==="round") window.scrollTo(0,0); },[view,activeId,holeIdx]);
   var [undo,     setUndo]     = useState(null);
   var [saveError,setSaveError]= useState(false);
   var [corrupt,  setCorrupt]  = useState(null);
@@ -1255,7 +1263,6 @@ function App() {
     var base=form.lie==="green"?["Putter"].concat(CLUBS.slice(0,-1)):CLUBS;
     return base.slice().sort(function(a,b){return (near[b]||0)-(near[a]||0)||(cnt[b]||0)-(cnt[a]||0)||base.indexOf(a)-base.indexOf(b);});
   },[rounds,form.lie,form.distanceToHole]);
-  useEffect(function(){ var el=listRef.current; if(el) el.scrollTop=el.scrollHeight; },[holeIdx,shots.length,view,activeId]);
 
   // Voice
   function startVoice(){
@@ -1311,7 +1318,7 @@ function App() {
 
   var NUM="-apple-system,system-ui,Arial,sans-serif";
   function keyStyle(on,x){return Object.assign({height:"clamp(34px,4.7vh,42px)",padding:0,minWidth:0,border:on?"2px solid #1E3A5F":"1px solid #D4C9B4",borderRadius:8,background:on?"#1E3A5F":"#F5F0E8",color:on?"#FFFFFF":"#1E293B",fontSize:13,fontWeight:on?700:400,cursor:"pointer",fontFamily:"Georgia,serif",touchAction:"manipulation",whiteSpace:"nowrap"},x||{});}
-  function grid(n,kids,key){return h("div",{key:key,style:{display:"grid",gridTemplateColumns:"repeat("+n+",minmax(0,1fr))",gap:5,marginBottom:6}},kids);}
+  function grid(n,kids,key,grow){return h("div",{key:key,style:Object.assign({display:"grid",gridTemplateColumns:"repeat("+n+",minmax(0,1fr))",gap:5,marginBottom:6},grow?{flex:"1 0 auto",gridAutoRows:"1fr"}:{})},kids);}
 
   // Barra superior de la ronda
   function roundTop(){
@@ -1341,7 +1348,7 @@ function App() {
     function clubKey(c){return h("button",{key:c,onClick:function(){setForm(function(f){return Object.assign({},f,{club:c});});setMoreClubs(false);},style:keyStyle(formClub===c)},c);}
     function quick(v){return h("button",{key:v,"aria-label":v.replace(".",",")+" metros",onClick:function(){setDist(v);},style:keyStyle(form.distanceToHole===v,{fontSize:16,fontFamily:NUM})},v.replace(".",","));}
     var more=h("button",{key:"_mas",onClick:function(){setMoreClubs(!moreClubs);},style:keyStyle(moreClubs)},moreClubs?"Cerrar":green?(formClub==="Putter"?"Palo…":formClub):"Más…");
-    return h("div",{style:{flexShrink:0,background:"#FFFFFF",borderTop:"2px solid #1E3A5F",padding:"6px 10px var(--bajo)"}},
+    return h("div",{style:{flex:"1 0 auto",display:"flex",flexDirection:"column",background:"#FFFFFF",borderTop:"2px solid #1E3A5F",padding:"6px 10px var(--bajo)"}},
       h("div",{style:{display:"flex",alignItems:"center",gap:6,height:32,marginBottom:6}},
         h("span",{style:{flex:1,minWidth:0,fontSize:15,fontWeight:700,color:done&&!editing&&!len?"#15803D":"#1E3A5F",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},title),
         undo&&!editing&&!len&&h("button",{"aria-label":"Deshacer: "+undo.label,onClick:doUndo,style:Object.assign({},tb,{background:"#1E293B",color:"#FFFFFF"})},"↶ Deshacer"),
@@ -1364,8 +1371,8 @@ function App() {
              h("button",{key:"pen","aria-label":"Penalidad",onClick:function(){setForm(function(f){return Object.assign({},f,{penalty:((f.penalty||0)+1)%3});});},style:keyStyle(form.penalty>0,{fontSize:12,color:form.penalty>0?"#FFFFFF":"#B91C1C",background:form.penalty>0?"#B91C1C":"#F5F0E8"})},form.penalty>0?"Pen +"+form.penalty:"Pen."),
              h("button",{key:"lay",onClick:function(){setForm(function(f){return Object.assign({},f,{layup:!f.layup});});},style:keyStyle(form.layup,{fontSize:12,color:form.layup?"#FFFFFF":"#7E22CE",background:form.layup?"#7E22CE":"#F5F0E8"})},"Lay up")]),"m")]),
       moreClubs&&!len
-        ? grid(4,CLUBS.map(function(c){return h("button",{key:c,onClick:function(){setForm(function(f){return Object.assign({},f,{club:c});});setMoreClubs(false);},style:keyStyle(formClub===c,{height:"clamp(38px,5.4vh,48px)",fontSize:15})},c);}),"all")
-        : grid(3,["1","2","3","4","5","6","7","8","9",".","0","del"].map(function(k){return h("button",{key:k,"aria-label":k==="del"?"Borrar cifra":k==="."?"Coma":k,onClick:function(){pressKey(k);},style:keyStyle(false,{height:"clamp(38px,5.4vh,48px)",fontSize:22,fontFamily:NUM,background:"#EBE5D8",visibility:len&&k==="."?"hidden":"visible"})},k==="del"?"⌫":k==="."?",":k);}),"k"),
+        ? grid(4,CLUBS.map(function(c){return h("button",{key:c,onClick:function(){setForm(function(f){return Object.assign({},f,{club:c});});setMoreClubs(false);},style:keyStyle(formClub===c,{height:"auto",minHeight:"clamp(36px,5vh,46px)",fontSize:15})},c);}),"all",true)
+        : grid(3,["1","2","3","4","5","6","7","8","9",".","0","del"].map(function(k){return h("button",{key:k,"aria-label":k==="del"?"Borrar cifra":k==="."?"Coma":k,onClick:function(){pressKey(k);},style:keyStyle(false,{height:"auto",minHeight:"clamp(36px,5vh,46px)",fontSize:22,fontFamily:NUM,background:"#EBE5D8",visibility:len&&k==="."?"hidden":"visible"})},k==="del"?"⌫":k==="."?",":k);}),"k",true),
       h("div",{style:{display:"flex",gap:8}},
         len ? [h("button",{key:"g",onClick:function(){setHoleLength(lenDraft);setLenDraft(null);setFresh(true);},style:Object.assign({},pbtn(true),act,{flex:2})},"✓ Guardar longitud"),h("button",{key:"c",onClick:function(){setLenDraft(null);setFresh(true);},style:Object.assign({},pbtn(false),act,plain)},"Cancelar")]
         : editing ? [h("button",{key:"g",onClick:function(){addShot(false);},disabled:!formOK,style:Object.assign({},pbtn(formOK),act,{flex:2})},editIdx!==null?"✓ Guardar cambios":"✓ Insertar golpe"),h("button",{key:"c",onClick:cancelEdit,style:Object.assign({},pbtn(false),act,plain)},"Cancelar")]
@@ -1376,7 +1383,7 @@ function App() {
   }
 
   var inRound=view==="round"&&!!activeRound;
-  return h("div",{style:Object.assign({maxWidth:480,margin:"0 auto",display:"flex",flexDirection:"column"},inRound?{position:"fixed",inset:0,overflow:"hidden",background:"#F5F0E8"}:{minHeight:"100dvh"})},
+  return h("div",{style:Object.assign({maxWidth:480,margin:"0 auto",display:"flex",flexDirection:"column"},inRound?Object.assign({background:"#F5F0E8"},fullH?{position:"absolute",top:0,left:0,right:0,height:fullH,overflow:"hidden",touchAction:"none"}:{position:"fixed",inset:0,overflowY:"auto"}):{minHeight:"100dvh"})},
 
     // ── TOP HEADER
     !inRound&&h("div",{style:{padding:"calc(14px + env(safe-area-inset-top)) 16px 10px",background:"linear-gradient(180deg,#1E3A5F 0%,#172D4A 100%)",borderBottom:"1px solid #D4C9B4",flexShrink:0}},
@@ -1395,7 +1402,7 @@ function App() {
 
     // ── SCROLLABLE CONTENT
     inRound&&roundTop(),
-    h("div",{style:inRound?{flex:"1 1 0",minHeight:0,overflowY:"auto",display:"flex",flexDirection:"column",padding:"6px 10px 0"}:{flex:1,overflowY:"auto",padding:"12px 14px calc(76px + var(--bajo))"}},
+    h("div",{style:inRound?{flexShrink:0,padding:"6px 10px 0"}:{flex:1,overflowY:"auto",padding:"12px 14px calc(76px + var(--bajo))"}},
 
       // ── AVISOS
       saveError&&h(Banner,{red:true},h("b",null,"No se ha podido guardar en el móvil. "),"No cierres la app: exporta la copia ahora. ",h("button",{onClick:exportBackup,style:smallBtn},"Exportar copia")),
@@ -1694,15 +1701,32 @@ function App() {
       ),
 
       // ══ ROUND VIEW
+      showShots&&hole&&h(Sheet,{title:"Hoyo "+(holeIdx+1)+": golpes"},
+        h("p",{style:{fontSize:13,color:"#475569",margin:"0 0 8px"}},"Toca un golpe para corregirlo, borrarlo o insertar otro antes."),
+              swSG.map(function(s,idx){
+                var li=LIES.find(function(l){return l.id===s.lie;})||{label:s.lie,col:"#475569"};
+                var mo=MISS_OPTS.find(function(m){return m.id===s.miss;});
+                return h("button",{key:s.id||idx,"aria-label":"Editar golpe "+(idx+1),onClick:function(){setShowShots(false);startEdit(idx);},style:{width:"100%",display:"flex",alignItems:"center",gap:7,height:44,padding:"0 9px",marginBottom:5,background:editIdx===idx?"#EBE5D8":"#FFFFFF",borderRadius:7,border:editIdx===idx?"2px solid #15803D":"1px solid #D4C9B4",fontFamily:"Georgia,serif",cursor:"pointer",textAlign:"left",color:"#1E3A5F",touchAction:"manipulation"}},
+                  h("span",{style:{fontSize:12,fontWeight:700,width:14,flexShrink:0}},idx+1),
+                  h("span",{style:{fontSize:12,fontWeight:700,color:li.col,width:44,flexShrink:0}},li.label),
+                  h("span",{style:{fontSize:13,fontWeight:600,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},s.club),
+                  mo&&h("span",{style:{fontSize:12,color:mo.col,flexShrink:0}},mo.label.charAt(0)),
+                  s.penalty>0&&h("span",{style:{fontSize:12,fontWeight:700,color:"#B91C1C",flexShrink:0}},"P+"+s.penalty),
+                  s.layup&&h("span",{style:{fontSize:12,flexShrink:0}},"🎯"),
+                  h("span",{style:{fontSize:13,flexShrink:0}},String(s.distanceToHole).replace(".",",")+" m"),
+                  h("span",{style:{fontSize:13,fontWeight:700,width:42,textAlign:"right",flexShrink:0,color:sgCol(s.sg)}},fmt(s.sg,2))
+                );
+              }),
+        h("button",{onClick:function(){setShowShots(false);},style:Object.assign({},pbtn(true),{width:"100%",marginTop:8})},"Cerrar")),
       showHelp&&h(Sheet,{title:"Ayuda"},
         h("p",{style:{fontSize:14,lineHeight:1.6}},"Marca dónde está la bola, teclea los metros al hoyo y elige el palo. Salen primero los palos que más usas a esa distancia."),
         h("p",{style:{fontSize:14,lineHeight:1.6}},"«Embocada» guarda el golpe y cierra el hoyo. Si no has tecleado nada, da por embocado el último golpe apuntado."),
-        h("p",{style:{fontSize:14,lineHeight:1.6}},"«Pen.» suma 1 o 2 golpes: anótala en el golpe que la provocó. Toca un golpe de la lista para corregirlo, borrarlo o insertar otro antes. Toca la longitud del hoyo para cambiarla."),
+        h("p",{style:{fontSize:14,lineHeight:1.6}},"«Pen.» suma 1 o 2 golpes: anótala en el golpe que la provocó. Pulsa «Ver golpes» para corregir o borrar uno, o insertar otro antes. Toca la longitud del hoyo para cambiarla."),
         h("p",{style:{fontSize:14,lineHeight:1.6}},"Voz: «calle ciento veinte hierro siete», «green dos metros y medio»."),
         h("button",{onClick:function(){setShowHelp(false);},style:Object.assign({},pbtn(true),{width:"100%"})},"Cerrar")),
       view==="round"&&(!activeRound
         ? h("div",{style:{textAlign:"center",padding:40}},h("button",{onClick:openNewRound,style:Object.assign({},pbtn(true),{padding:"13px 28px",width:"auto"})},"+ Nueva ronda"))
-        : h("div",{style:{flex:"1 1 0",minHeight:190,display:"flex",flexDirection:"column"}},
+        : h("div",null,
             // Selector de hoyo
             h("div",{style:{display:"grid",gridTemplateColumns:"repeat(9,1fr)",gap:3,flexShrink:0}},
               activeRound.holes.map(function(x,i){
@@ -1723,24 +1747,15 @@ function App() {
               ),
               h("button",{"aria-label":"Cambiar la longitud del hoyo",onClick:function(){setLenDraft(hole.holeLength?String(hole.holeLength):"");setFresh(true);setMoreClubs(false);},style:keyStyle(lenDraft!==null,{height:32,minWidth:74,padding:"0 8px",fontSize:14})},hole.holeLength?hole.holeLength+" m":"Largo…")
             ),
-            // Lista de golpes: tocar para editar
-            h("div",{ref:listRef,style:{flex:"1 1 0",minHeight:60,overflowY:"auto"}},
-              shots.length===0&&h("div",{style:{fontSize:13,color:"#475569",padding:"8px 2px"}},"Sin golpes en este hoyo."),
-              swSG.map(function(s,idx){
-                var li=LIES.find(function(l){return l.id===s.lie;})||{label:s.lie,col:"#475569"};
-                var mo=MISS_OPTS.find(function(m){return m.id===s.miss;});
-                return h("button",{key:s.id||idx,"aria-label":"Editar golpe "+(idx+1),onClick:function(){startEdit(idx);},style:{width:"100%",display:"flex",alignItems:"center",gap:7,height:32,padding:"0 9px",marginBottom:3,background:editIdx===idx?"#EBE5D8":"#FFFFFF",borderRadius:7,border:editIdx===idx?"2px solid #15803D":"1px solid #D4C9B4",fontFamily:"Georgia,serif",cursor:"pointer",textAlign:"left",color:"#1E3A5F",touchAction:"manipulation"}},
-                  h("span",{style:{fontSize:12,fontWeight:700,width:14,flexShrink:0}},idx+1),
-                  h("span",{style:{fontSize:12,fontWeight:700,color:li.col,width:44,flexShrink:0}},li.label),
-                  h("span",{style:{fontSize:13,fontWeight:600,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},s.club),
-                  mo&&h("span",{style:{fontSize:12,color:mo.col,flexShrink:0}},mo.label.charAt(0)),
-                  s.penalty>0&&h("span",{style:{fontSize:12,fontWeight:700,color:"#B91C1C",flexShrink:0}},"P+"+s.penalty),
-                  s.layup&&h("span",{style:{fontSize:12,flexShrink:0}},"🎯"),
-                  h("span",{style:{fontSize:13,flexShrink:0}},String(s.distanceToHole).replace(".",",")+" m"),
-                  h("span",{style:{fontSize:13,fontWeight:700,width:42,textAlign:"right",flexShrink:0,color:sgCol(s.sg)}},fmt(s.sg,2))
-                );
-              })
-            )
+            // Último golpe en una línea; la lista completa se abre aparte
+            (function(){
+              var n=shots.length,s=n?swSG[n-1]:null,li=s&&(LIES.find(function(l){return l.id===s.lie;})||{label:s.lie,col:"#475569"});
+              return h("div",{style:{display:"flex",alignItems:"center",gap:8,height:36,marginBottom:6}},
+                h("div",{style:{flex:1,minWidth:0,fontSize:14,color:n?"#1E3A5F":"#475569",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}},
+                  n?[h("b",{key:"n"},n+" · "),h("b",{key:"l",style:{color:li.col}},li.label)," · "+s.club+" · "+String(s.distanceToHole).replace(".",",")+" m"+(s.penalty>0?" · P+"+s.penalty:"")]:"Sin golpes en este hoyo"),
+                n>0&&h("button",{onClick:function(){setShowShots(true);},style:Object.assign({},smallBtn,{height:34,padding:"0 11px",whiteSpace:"nowrap",flexShrink:0})},"Ver golpes ("+n+")")
+              );
+            })()
           )
       ),
 
